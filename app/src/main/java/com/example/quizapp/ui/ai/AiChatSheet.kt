@@ -301,7 +301,7 @@ private fun EmptyAiHint(chat: AiChatUiState, onAsk: (String) -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "AI 回答由大模型生成，仅供参考；以教材和官方解析为准。",
+            text = "AI 回答由大模型生成，仅供参考；以教材和参考解析为准。",
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
         )

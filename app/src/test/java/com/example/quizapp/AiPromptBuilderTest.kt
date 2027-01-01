@@ -37,7 +37,7 @@ class AiPromptBuilderTest {
         assertTrue(prompt.contains("D. O(n^2)"))
         assertTrue(prompt.contains("【正确答案】B"))
         assertTrue(prompt.contains("【学生作答】未作答"))
-        assertTrue(prompt.contains("【官方解析】循环执行 n 次。"))
+        assertTrue(prompt.contains("【参考解析】循环执行 n 次。"))
         // 含图题带上「无法附图」的提醒；题干里的图形占位符不会发给模型（题干围栏由 displayStem 去掉，见下方用例）
         assertTrue(prompt.contains("【配图】"))
         assertFalse(prompt.contains("{{figure}}"))
@@ -53,7 +53,7 @@ class AiPromptBuilderTest {
         val noFigure = question.copy(hasFigure = false, explanation = "")
         val prompt = AiPromptBuilder.systemPrompt(noFigure, selectedOption = 1, judged = true, correct = true)
         assertFalse(prompt.contains("【配图】"))
-        assertTrue(prompt.contains("【官方解析】（题库暂未收录）"))
+        assertTrue(prompt.contains("【参考解析】（暂无）"))
         assertTrue(prompt.contains("【学生作答】选了 B，回答正确"))
     }
 

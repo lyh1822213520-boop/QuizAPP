@@ -98,13 +98,13 @@ class AppViewModelAiTest {
         assertFalse(chat.streaming)
         assertNull(chat.error)
 
-        // system prompt 带上了题干（去掉围栏）、选项、答案、作答情况与官方解析
+        // system prompt 带上了题干（去掉围栏）、选项、答案、作答情况与参考解析
         assertTrue(chat.systemPrompt.contains("for(i=1; i<=n; i++) sum += i;"))
         assertFalse(chat.systemPrompt.contains("for(i=1; i<=n; i++) sum += i;\n```"))
         assertTrue(chat.systemPrompt.contains("B. O(n)"))
         assertTrue(chat.systemPrompt.contains("【正确答案】B"))
         assertTrue(chat.systemPrompt.contains("【学生作答】未作答"))
-        assertTrue(chat.systemPrompt.contains("【官方解析】循环执行 n 次。"))
+        assertTrue(chat.systemPrompt.contains("【参考解析】循环执行 n 次。"))
         assertFalse(chat.systemPrompt.contains("【配图】"))
 
         // 未作答时给出「先提示、不公布答案」类的快捷提问

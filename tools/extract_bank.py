@@ -929,12 +929,25 @@ def main():
 
     out = {
         # 题库结构 / 题干排版版本：App 端发现版本变化会重新导入 questions 表（不动答题记录）
+        # 合并参考解析后 apply_to_bank() 会把版本提升到 3
         "version": 2,
         "title": "408 计算机统考真题题库（2009–2025）",
         "source": "全国硕士研究生招生考试计算机学科专业基础综合（408）真题，单选部分",
         "subjects": [name for _, _, name in SUBJECT_RANGES],
         "questions": bank,
     }
+    # 合并参考解析（tools/explanations/YYYY.json，由 apply_explanations.py 维护）
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from apply_explanations import apply_to_bank, load_explanations
+        explanations, exp_errors = load_explanations()
+        exp_stats = apply_to_bank(out, explanations)
+        filled = sum(1 for q in bank if q.get("explanation"))
+        print(f"参考解析: 已合并 {filled}/{len(bank)} 题（version={out['version']}）")
+        if exp_errors or exp_stats["missing"] or exp_stats["extra"] or exp_stats["empty"]:
+            print("  [警告] 解析与题库不一致:", (exp_errors + exp_stats["missing"] + exp_stats["extra"] + exp_stats["empty"])[:10])
+    except Exception as e:  # noqa: BLE001
+        print("  [警告] 参考解析合并失败，题干仍会输出:", e)
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
     with open(OUT_PATH, "w", encoding="utf-8") as fp:
         json.dump(out, fp, ensure_ascii=False, separators=(",", ":"))

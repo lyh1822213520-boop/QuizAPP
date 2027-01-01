@@ -4,7 +4,7 @@ import com.example.quizapp.model.Question
 
 /**
  * 构造发给 AI 的提示词：
- * - [systemPrompt]：把题干、选项、正确答案、学生作答、官方解析拼成老师视角的 system 消息
+ * - [systemPrompt]：把题干、选项、正确答案、学生作答、参考解析拼成老师视角的 system 消息
  * - [quickPrompts]：面板空会话时展示的快捷提问 chips
  */
 object AiPromptBuilder {
@@ -27,7 +27,7 @@ object AiPromptBuilder {
         appendLine("【正确答案】${question.answerLetter}")
         appendLine("【学生作答】${describeAnswer(selectedOption, judged, correct)}")
         val explanation = question.explanation.trim()
-        appendLine("【官方解析】${explanation.ifEmpty { "（题库暂未收录）" }}")
+        appendLine("【参考解析】${explanation.ifEmpty { "（暂无）" }}")
         if (question.hasFigure) {
             appendLine("【配图】本题配有图表，但当前对话无法附带图片。若题目依赖图中信息，请提醒学生对照原图，并基于题干能确定的信息作答。")
         }
@@ -38,6 +38,7 @@ object AiPromptBuilder {
         appendLine("3. 学生答错时，先指出他所选选项错在哪里，再讲清正确选项为什么对。")
         appendLine("4. 只讲与本题相关的知识点，可以补充一个易错点或记忆口诀；不要大段重复题干原文。")
         appendLine("5. 公式和复杂度用普通文本或行内代码（例如 `O(n log n)`），不要使用 LaTeX 的 \$ 符号；代码放进 ``` 代码块并保持正确缩进。")
+        appendLine("6. 【参考解析】由 AI 预先自动生成，可能存在不够严谨或笔误之处；请以你自己的推导为准，若发现解析有误可向学生指出。")
     }
 
     fun describeAnswer(selectedOption: Int?, judged: Boolean, correct: Boolean): String = when {

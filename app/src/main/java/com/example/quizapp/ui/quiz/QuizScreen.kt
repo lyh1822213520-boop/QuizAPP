@@ -871,9 +871,7 @@ private fun ExplanationCard(
 ) {
     val accent = if (answeredRight) quizColors.correct else quizColors.wrong
     val container = if (answeredRight) quizColors.correctContainer else quizColors.wrongContainer
-    val explanation = question.explanation.ifBlank {
-        "题库暂未收录本题的文字解析，正确答案是 ${question.answerLetter}。"
-    }
+    val explanation = question.explanation.trim()
 
     Column(
         modifier = Modifier
@@ -897,12 +895,32 @@ private fun ExplanationCard(
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = explanation,
-            style = MaterialTheme.typography.bodyMedium,
-            lineHeight = 22.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        if (explanation.isNotEmpty()) {
+            // 参考解析：支持 `行内代码` 的轻量渲染
+            Text(
+                text = inlineCodeAnnotated(
+                    text = explanation,
+                    codeBackground = MaterialTheme.colorScheme.surfaceVariant,
+                    codeColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                lineHeight = 22.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "参考解析 · 由 AI 生成，仅供学习参考",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(
+                text = "题库暂未收录本题的文字解析，正确答案是 ${question.answerLetter}。",
+                style = MaterialTheme.typography.bodyMedium,
+                lineHeight = 22.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
