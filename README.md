@@ -1,0 +1,266 @@
+# 刷题助手 QuizApp
+
+一个用 **Kotlin + Jetpack Compose + Material 3 + Room** 写的 Android 刷题应用。题库来自 **2009–2025 年全国硕士研究生招生考试 408（计算机学科专业基础综合）真题** 的单选部分，共 677 道单选题。目前完成到 **里程碑 3**：在里程碑 2（按科目刷题、错题本、收藏、续做位置、重置进度、题干与图形排版）的基础上，接入了「问 AI」——刷题时遇到不懂的题，打开底部对话面板就能让豆包模型结合这道题流式讲解。
+
+## 已完成的功能（里程碑 3）
+
+- **408 真题题库**：`assets/questions.json` 首次启动自动导入 Room（677 题：数据结构 184、计算机组成原理 187、操作系统 170、计算机网络 136）；题库 `version` 变化时自动重新导入，不动答题记录
+- **首页**：总进度（已练 x/677、正确率）、4 个科目卡片（已练/正确率/进度条）、错题本与收藏入口、右上角「重置」
+- **按科目练习**：从数据库按科目取题，题干上方带「科目 / 年份·题号 / 含图表」标签
+- **题干结构化排版**：程序代码保留换行与 4 空格缩进（按花括号 / 循环自动缩进，等宽字体独立代码块、超长横向滚动）；`I/II/III`、`①②`、`（1）` 等列表每项独占一行；`prev | data | next` 结点结构用行内等宽代码；填空横线统一为 `______`；原卷两栏并排的代码（如 P0/P1 伪代码）拆成先后两个代码块；2013#7 的邻接矩阵排成等宽矩阵块
+- **题目图形**：77 道含图 / 表的题已从原卷裁图（WebP，共约 1.2 MB）随 App 离线打包；图形按原卷位置插在题干段落之间（原表格里的单元格文字已从题干移除，不再重复），白底卡片显示示意图、表格、波形等，点击进入全屏预览（双指缩放 1x–4x + 拖动）
+- **先选后确定**：点选项只是选中（可改选，高亮 + 「已选」标记），点底部「确定」才判正误；未选时「确定」不可点，判定后选项锁定、显示「下一题 / 查看结果」
+- **左右滑动切题**：刷题页用 `HorizontalPager`，左右滑动切换上 / 下一题；每道题的选中与判定状态按题保存在本轮会话里，回看已判过的题保持原结果、不重复计分
+- **题目抽屉**：右上角「题目」打开 `ModalBottomSheet` 题号网格（6 列），当前题蓝色、本轮答对绿色、答错红色、未判灰色；点任意题号直接跳题（远距离直接定位，相邻题翻页动画）
+- **续做上次进度**：每个练习入口（每个科目、错题重做、收藏练习）各自记住上次停在哪道题（滑动 / 跳题也会更新），退出后再点开直接从那道题继续；整套练完一轮或点「再刷一遍」后下次从第一题开始
+- **已答答案保存与红绿标记**：只要没点首页「重置」，重新进入任意练习（科目 / 错题重做 / 收藏练习）时，做过的题会直接把上次保存的作答恢复成已判状态——选错的选项标红「你的选择」、正确答案标绿、其余淡化，解析卡和「下一题」直接可用，题目抽屉也按绿 / 红显示；顶部「已答对 x 题」与结算页「答对 / 已答」包含恢复出来的作答。已判的题不能直接改选，解析卡底部「重做本题」可解锁当前题重新作答（重新「确定」后覆盖保存，错题重做答对会自动移出错题本）；「再刷一遍」清空本轮全部标记，重置则清空所有保存的记录（收藏保留）
+- **判定与解析**：确定后正确选项标绿、错选标红、其余淡化；解析卡展示「回答正确/错误 + 正确答案」，底部带「问 AI 讲解」入口
+- **问 AI（流式讲解）**：刷题页顶栏「问 AI」随时可点，解析卡底部也有「问 AI 讲解」；点击弹出 `ModalBottomSheet` 对话面板。system prompt 自动带上当前题的题干、选项、正确答案、你的作答情况和官方解析；**还没作答时先给提示、不直接报答案**，答错时先分析你选的选项错在哪
+- **流式输出与对话控制**：回复由后端 SSE 逐段返回、实时追加显示（流式光标「▍」）；生成中可「停止」（保留已收到的内容）、出错显示原因并可「重试」、「新对话」清空当前题对话；每道题各自保留一段对话（仅内存，最多 30 题）；既可直接输入，也有随「未答 / 答错 / 答对」变化的 3 个快捷提问 chips；AI 回复支持粗体、行内代码、代码块、标题、列表的轻量 Markdown 渲染，气泡内文字可长按复制
+- **AI 设置与连接测试**：面板右上角「设置」可修改后端地址 / 模型（可选）/ 访问口令（可选），保存前可「测试连接」（`GET /health`，显示「模拟模式 / 真实模型 · 模型名」）；设置存 SharedPreferences（`quiz_ai`）
+- **后端代理（`server/`）**：零依赖 Node.js 服务（Node 18+），把 App 的请求转发到火山方舟（OpenAI 兼容 `chat/completions`，`stream: true`）并把 SSE 原样回传；**API Key 只存在服务端环境变量，不进 APK**；没配 Key 时自动进入模拟模式（返回一段固定演示文本）方便先联调整条链路；可选 `ACCESS_TOKEN` 访问口令校验
+- **错题本**：答错自动收录；在「错题重做」里答对后自动移出；可一键开始重做
+- **收藏**：刷题页右上角「☆ 收藏 / ★ 已收藏」随时切换，收藏页可开始练习
+- **重置学习进度**：首页右上角「重置」→ 二次确认 → 清空全部答题记录、正确率、错题本和各入口续做位置（收藏保留），底部提示「学习进度已清空」
+- **数据持久化**：作答记录、错题本、收藏、分类进度、续做位置全部存 Room，杀进程不丢；AI 设置存 SharedPreferences，AI 对话只在内存（退出 App 即清空）
+- 深色 / 浅色主题自适应；**89 个 JVM 单元测试全部通过**：34 个原有 ViewModel 测试（含 4 个已答答案恢复 / 重做本题 / 再刷一遍新测试）+ 14 个「问 AI」ViewModel 测试（提示词、流式追加、停止、出错重试、每题历史、设置与连接测试）+ 8 个题干解析 + 8 个 SSE 解析 + 5 个提示词构造 + 14 个 HTTP 客户端（用本机临时 HTTP 服务跑真实请求）+ 6 个 Markdown 渲染
+
+## 截图（Android 17 / API 37 模拟器实测，真实题库数据）
+
+| 首页 | 已选待确定 | 确定后判定 | 续做上次位置 | 题目抽屉 | 抽屉跳题 |
+|---|---|---|---|---|---|
+| ![首页](docs/screenshots/01_home.png) | ![已选待确定](docs/screenshots/02_quiz_selected.png) | ![确定后判定](docs/screenshots/03_wrong_feedback.png) | ![续做](docs/screenshots/04_resumed.png) | ![题目抽屉](docs/screenshots/08_question_drawer.png) | ![抽屉跳题](docs/screenshots/09_jump_by_number.png) |
+
+| 错题本 | 重置确认 | 重置后 |
+|---|---|---|
+| ![错题本](docs/screenshots/05_wrongbook.png) | ![重置确认](docs/screenshots/06_reset_dialog.png) | ![重置后](docs/screenshots/07_home_after_reset.png) |
+
+| 题目图形（二叉树） | 全屏预览 | 表格图形（插在段落之间） |
+|---|---|---|
+| ![题目图形](docs/screenshots/10_figure_tree.png) | ![全屏预览](docs/screenshots/11_figure_zoom.png) | ![表格图形](docs/screenshots/12_figure_table.png) |
+
+| 代码块（时间复杂度） | 行内结点结构 | 矩阵题 | 列表题 |
+|---|---|---|---|
+| ![代码块](docs/screenshots/13_code_time_complexity.png) | ![行内结点结构](docs/screenshots/14_inline_node.png) | ![矩阵题](docs/screenshots/15_matrix.png) | ![列表题](docs/screenshots/16_list_items.png) |
+
+| 解析卡「问 AI 讲解」 | 问 AI 面板（空会话 + 快捷提问） | 流式输出中（停止 / 光标） |
+|---|---|---|
+| ![解析卡入口](docs/screenshots/17_ai_explain_entry.png) | ![空会话](docs/screenshots/18_ai_empty.png) | ![流式输出](docs/screenshots/19_ai_streaming.png) |
+
+| 完整回复（Markdown / 代码块） | 中途「停止」保留已收到内容 | AI 设置 + 测试连接 |
+|---|---|---|
+| ![完整回复](docs/screenshots/20_ai_reply.png) | ![停止生成](docs/screenshots/21_ai_stopped.png) | ![AI 设置](docs/screenshots/22_ai_settings.png) |
+
+| 重新进入后恢复已答答案（红 / 绿 + 重做本题） | 题目抽屉同步显示已答 / 答错 |
+|---|---|
+| ![恢复已答答案](docs/screenshots/23_restored_answers.png) | ![抽屉恢复](docs/screenshots/24_drawer_restored.png) |
+
+> 以上 AI 截图是用**模拟模式**的后端代理实测的（本机没有火山方舟 Key），链路是 App → 后端代理 → SSE 流式 → 界面；配置 `ARK_API_KEY` 后无需改 App 即可切到真实豆包模型。
+
+## 问 AI 是怎么工作的（里程碑 3）
+
+```
+┌──────────────┐  POST /api/chat  {model?, messages}   ┌──────────────┐  HTTPS stream=true  ┌────────────────┐
+│  Android App │ ────────────────────────────────────▶ │  server.mjs  │ ──────────────────▶ │ 火山方舟 Ark    │
+│  问 AI 面板   │ ◀────────── SSE  data: {...} ───────── │  代理 + 口令  │ ◀──── SSE 逐段 ──── │ 豆包大模型      │
+└──────────────┘                                        └──────────────┘                     └────────────────┘
+```
+
+1. **为什么要后端代理**：模型 API Key 不能放进 APK，否则反编译就能拿走；代理还能加上访问口令、限制请求大小、屏蔽上游原始细节。App 里只有一个「后端地址 + 可选模型 + 可选口令」，**不保存任何模型 Key**
+2. **请求消息怎么拼**：`AiPromptBuilder.systemPrompt()` 把题目信息拼成一条 `system` 消息——年份题号与科目、题干（去掉 `{{figure}}` 占位符和代码围栏、多余空行压成一个空行，保留缩进）、四个选项、正确答案、学生作答（未作答 / 已选未判 / 选了什么、对错）、官方解析（没有就写「题库暂未收录」）、含图题附一句「无法附图，请对照原图」——再加上 5 条回答要求（先结论后步骤；未作答先提示不公布答案；答错先指出错在哪；不重复抄题干；不要 LaTeX，公式用普通文本或行内代码，代码放 ` ``` ` 块）。对话时发送 `system + 可见消息历史`
+3. **流式协议**：`server.mjs` 响应 `text/event-stream`，每段是 OpenAI 兼容的 `data: {"choices":[{"delta":{"content":"..."}}]}`，最后 `data: [DONE]`；出错时发 `data: {"error":{"message":"..."}}`。App 的 `SseParser` 逐行解析：只取 `choices[0].delta.content`（忽略只有 `role` 的首块、`reasoning_content`、用量统计块），`[DONE]` 结束，错误事件交给界面
+4. **Android 网络层**：没有引入 OkHttp / Retrofit，`HttpQuizAiClient` 直接用 `HttpURLConnection`（零依赖、包体不膨胀）：`POST {baseUrl}/api/chat`，`channelFlow` 里按行读 SSE、`send(Delta)` 给 ViewModel；一个 `launch(start = UNDISPATCHED) { awaitCancellation() }` 监听器在协程被取消（点「停止」/ 关面板）时立刻 `disconnect()`，打断阻塞中的 `readLine` 并通知服务端停止生成。地址容错：没写协议自动补 `http://`、去掉末尾 `/`、空地址回退默认值
+5. **状态机（`AppViewModel`）**：`aiChat / aiSettings / aiConnection` 三个 `StateFlow`。`openAiChat()` 按当前题的作答状态生成 system prompt 与快捷提问（同一题再打开恢复上次对话）；`askAi()` 追加用户消息和空助手占位、置 `streaming=true` 后收集流：`Delta` 追加到占位消息、`Done` 结束、`Error` 去掉空占位并记录错误；`stopAi()` 取消任务但保留已收到的文字；`retryAi()` 丢掉失败的助手回复（含半截内容）用最后一条用户消息重发；`clearAiChat()` 只清空当前题；`closeAiChat()` 取消生成并把可见对话存进内存（`LinkedHashMap`，按题目 id 最多保留 30 题）
+6. **界面（`AiChatSheet`）**：`ModalBottomSheet` 内「头部（标题 / 新对话 / 设置）+ 消息列表 + 输入栏」。空会话显示引导与 `SuggestionChip` 快捷提问；用户消息靠右（主色气泡）、AI 消息靠左（描边气泡 + 可复制 `SelectionContainer`）；流式时 AI 气泡末尾带「▍」光标、空内容时显示「正在思考…」、输入栏「发送」变「停止」；新内容到达用 `snapshotFlow` 自动滚到底部；出错卡片显示原因 + 「重试」。`AiMarkdown` 把回复拆成文字块与 ` ``` ` 代码块（等宽、横向滚动、未闭合围栏在流式时照常显示），文字块渲染 `**粗体**`、`` `行内代码` ``、`#` 标题、`- / *` 列表
+7. **设置与测试连接**：`AiSettingsDialog` 里地址 / 模型 / 口令 三个输入框 + 「测试连接」按钮（`GET {baseUrl}/health` → 显示「连接成功（模拟模式 · 模型名）」或具体失败原因），弹窗带 `imePadding()` 避免键盘挡住按钮；保存时 trim、空地址回退默认地址，并重置连接测试结果
+8. **后端 `server.mjs`**：`GET /health` 返回 `{ok, mock, model, authRequired}`；`POST /api/chat` 校验 JSON / 消息数量与长度（最多 60 条、单条 24000 字符、请求体 256 KB），可选校验 `X-Access-Token`，然后转发到 `{ARK_BASE_URL}/chat/completions`（`stream: true`），把上游 `data:` 行原样回传；客户端断开时 `AbortController` 同步中止上游；上游非 2xx 时提取 `error.message` 返回 `502`；没有 `ARK_API_KEY` 且未强制 `MOCK=0` 时用模拟回复（每 6 个字一段、间隔 `MOCK_DELAY_MS` 毫秒，默认 22）流式输出
+
+### 启动 AI 后端
+
+```bash
+cd server
+node server.mjs                 # 模拟模式：没配 ARK_API_KEY 时自动启用，直接可联调
+# 接入真实豆包模型：
+MOCK=0 ARK_API_KEY=你的方舟Key ARK_MODEL=doubao-seed-1-6-250615 node server.mjs
+```
+
+- 环境变量（`PORT` / `HOST` / `ARK_API_KEY` / `ARK_MODEL` / `ARK_BASE_URL` / `ACCESS_TOKEN` / `MOCK` / `MOCK_DELAY_MS`）、公网部署（Nginx 需 `proxy_buffering off` 才能流式、建议配 `ACCESS_TOKEN`）和 curl 验证示例见 [`server/README.md`](server/README.md)
+- App 端「问 AI → 设置」：**模拟器**默认地址 `http://10.0.2.2:8787`（模拟器访问宿主机 localhost 的固定地址）；**真机**填 `http://电脑局域网IP:8787`（Windows 防火墙放行 8787）；公网填 `https://你的域名`
+- 如果模拟器访问 `10.0.2.2:8787` 连不上（常见于防火墙 / 虚拟网络限制），可以改用 `adb reverse`：
+  `adb reverse tcp:8787 tcp:8787`，然后在 App 的 AI 设置里把后端地址改成 `http://127.0.0.1:8787`（本次截图实测就是用这种方式连上本机模拟后端的）
+- 真实模型的选择：`ARK_MODEL` 填方舟控制台里的模型名（如 `doubao-seed-1-6-250615`）或推理接入点 ID（`ep-xxxxxxxx`）；App 设置里的「模型」留空即用服务端默认，填了就覆盖服务端默认（`Mock` 模式忽略模型）
+- 已知限制：AI 看不到题目配图（无法把裁图发给纯文本模型，含图题已在 prompt 里提醒模型）；对话不落库（退出 App 即清空）；暂不支持联网搜索、流式 Markdown 表格渲染
+
+## 题库是怎么来的
+
+题库不是手写的，而是用 `tools/extract_bank.py` 从 `D:\xiaomi` 下的 17 套试卷 PDF（`2009.pdf`–`2025.pdf`）与答案 PDF 抽取生成：
+
+1. **选项**：PyMuPDF 按行抽取文字 → 用「行首 A.」定位选项区（兼容两个选项排在同一行的情况）→ 清理页眉页脚、着重号乱码、上标换行（`O(n²)` → `O(n^2)`）。选项文本与原版保持一致
+2. **题干（`version 2` 起改为版式重建）**：用坐标把页面重建成「行 → 片段」，再按题号切分，输出带轻量标记的 `stem`：
+   - **上下标**：小字号片段按纵向位置还原为 `2^10`、`O(n^2)`；下标直接连写（`P0`、`P1`）
+   - **代码块**：等宽字体（按字符步进宽度 ≈ 0.6em 自动识别，名字是子集化的 `CIDFont+Fn`）+ 内容特征识别代码行；同行 `//` 注释并入代码行；按 `{ }` 深度和 `for/while/if` 头部自动缩进（每级 4 空格），`{ 语句; }` 展开为多行；x 坐标间隔 > 70pt 视为两栏，拆成先后两个代码块
+   - **列表**：行首 `I.` / `①` / `（1）` 的并列项（原卷常两栏排版）拆成每项一行，罗马数字标记统一为 `I. `
+   - **特殊版式**：`prev data next` 结点结构 → 行内代码 `` `prev | data | next` ``；指令序列 `I1：…` 排成代码块；`P1：… P2：…` 并列段落分成两行；2013#7 的 4×4 邻接矩阵排成等宽矩阵块
+   - **图形题**：用与裁图脚本相同的图形框判定，落在图框内的表格单元格文字从题干移除，在原位置留下 `{{figure}}` 占位符；题干段落因此在图形处自然分成「如图前 / 如图后」
+   - **填空横线**：连续空格（`      。`）与原下划线统一为 `______`；着重号（含跨行）统一清除
+3. **答案表**：17 年的 1–40 题答案逐页核对后保存在 `tools/answer_keys.json`
+4. **科目**：按 408 试卷结构（1–11 数据结构、12–22 计组、23–32 操作系统、33–40 计网）由题号映射
+5. **质量筛选**：`2009#4`、`2010#3`、`2017#8` 三道选项为纯图片的题剔除，其余 677 题保留
+6. **重新生成**（需要 `pip install pymupdf` 且本机有 `D:\xiaomi` 目录）：
+
+```bash
+python tools/extract_bank.py     # 输出 app/src/main/assets/questions.json（约 250 KB）
+```
+
+题干在 JSON 里的轻量排版约定（App 端由 `StemText.kt` 解析）：
+
+| 标记 | 含义 |
+|---|---|
+| 空行 | 分段（段落 / 列表块 / 代码块 / 图形块之间） |
+| ```` ``` ```` 围栏 | 代码块开始 / 结束，内部保留换行与 4 空格缩进 |
+| `{{figure}}` | 单独一行，表示题目图形应插在这里 |
+| `` `...` `` | 行内代码（如结点结构字段 prev、data、next，用 ` / ` 分隔） |
+| `______` | 填空横线（统一 6 个下划线） |
+
+### 题目图形是怎么来的
+
+`tools/extract_figures.py` 从同一批 PDF 里把图形裁出来，最终得到 **77 张 WebP（约 1.2 MB）**，索引写在 `assets/figures/index.json`（题目 id → 资源路径）：
+
+1. **划题区**：用题号文本行的坐标把每页纵向切成 40 个题目区域（跨页题按页拆成多段）
+2. **找对象**：每页收集嵌入位图（`get_image_info`）与矢量绘图（`get_drawings`，过滤代码块的浅灰底纹）
+3. **聚类 + 过滤**：相邻对象聚成簇；丢弃细横线（填空横线，618 处）、代码块（含 `; { } for( …`，30 处）、行内小图标（如 `prev|data|next`，4 处）、纯文字框（如 HTTP 报文示例，1 处）
+4. **擦边文字清理**：图形框只压到边线 4pt 以内的正文行（多为上一行或下一行的字头）会被裁掉，避免图里带半行字
+5. **裁图**：`get_pixmap(clip=bbox, dpi=200)`（矢量图放大不糊，位图一并带上）→ WebP 质量 85
+6. **例外处理**：`tools/figure_overrides.json` 手工修了 10 处版式特例——如 2010#8 / 2022#7 的图贴近相邻题、2016#1 等 5 张表格第一列/表头没有边框、2024#7 的图注在图下方
+
+每张裁图都用拼图（`--sheet`）人工核对过。重新生成（需要 `pip install pymupdf pillow` 且本机有 `D:/xiaomi`）：
+
+```bash
+python tools/extract_figures.py --sheet ../figure_review   # 输出 77 张 webp + index.json + 核对拼图
+```
+
+> 已知局限：官方文字解析暂未收录（`explanation` 为空，解析卡显示「题库暂未收录本题的文字解析」），讲解交给「问 AI」；个别原卷印刷错误（如 2012#1 的 `fact(n-10)`）按原文保留。
+
+## 技术栈（已在本机实际编译验证）
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| Gradle | 9.9.4 | 由 Wrapper 自动下载（`gradle-wrapper.properties` 指向腾讯云镜像） |
+| Android Gradle Plugin | 9.5.3 | AGP 9 自带 Kotlin 编译（built-in Kotlin），不再应用 `kotlin-android` 插件 |
+| Kotlin / Compose 编译器插件 | 2.5.0 | 只需 `org.jetbrains.kotlin.plugin.compose` |
+| KSP | 2.3.16 | 处理 Room 注解 |
+| Room | 2.8.5 | `room-runtime` / `room-ktx` / `room-compiler` |
+| Compose BOM | 2026.09.00 | Compose UI 1.12.1 + Material3 1.4.0（对应 compileSdk 37.0） |
+| compileSdk / targetSdk / minSdk | 37 / 37 / 26 | 本机 SDK 已装 `android-37.0`、`build-tools 36.0.0` |
+| JDK | Android Studio 自带 JBR 25 | `D:\Android\Android studio\jbr` |
+| 网络层 | `HttpURLConnection` + `org.json` | 不引入 OkHttp / Retrofit / 序列化库；`org.json` 仅用于 JVM 单测补真实实现（`testImplementation`） |
+| 后端代理 | Node.js 18+（本机 22） | `server/server.mjs` 零依赖，只用内置 `http` 与 `fetch` |
+
+> 注：Compose BOM 2026.12.00（UI 1.13.x）要求 compileSdk 37.1+，本机只有 37.0，故暂用 2026.09.00。
+
+## 如何运行
+
+1. 用 **Android Studio** 打开本目录 `QuizApp/`，等待 Gradle Sync 完成。
+2. 选模拟器或真机，点击 Run。首次启动会把 677 道题导入 Room（约 1 秒，仅第一次）；之后题库 `version` 变了会自动重导题目表，不丢进度。
+3. 要用「问 AI」：先在本机启动后端代理（见上文「启动 AI 后端」，没 Key 也能用模拟模式），再在 App 的「问 AI → 设置」里确认后端地址并「测试连接」→ 保存。
+4. 命令行验证（本机已验证通过：**89 个单测全过，生成 debug APK**）：
+
+```bash
+export JAVA_HOME="D:/Android/Android studio/jbr"
+export ANDROID_HOME="D:/Android/Sdk"
+./gradlew testDebugUnitTest assembleDebug
+```
+
+APK 产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
+
+## 目录结构
+
+```
+QuizApp/
+├── tools/
+│   ├── extract_bank.py              # PDF → questions.json（选项 + 版式重建的题干）
+│   ├── extract_figures.py           # PDF → 题目图形裁图脚本（WebP + index.json）
+│   ├── figure_overrides.json        # 10 处特殊版式的手动裁图框
+│   └── answer_keys.json             # 2009–2025 单选答案表（已核对）
+├── server/
+│   ├── server.mjs                   # 零依赖 AI 代理：/api/chat SSE 转发火山方舟、/health、模拟模式、访问口令
+│   └── README.md                    # 环境变量、接口、公网部署（Nginx 关缓冲 / systemd）、curl 验证
+├── app/src/main/assets/
+│   ├── questions.json               # 677 道题（version 2，题干为轻量排版文本）
+│   └── figures/                     # 77 张图形 WebP + index.json
+├── app/src/main/java/com/example/quizapp/
+│   ├── QuizApplication.kt           # Application：手动依赖容器（DB + Repository + AI 设置存储 + AI 客户端）
+│   ├── MainActivity.kt              # 入口：edge-to-edge + 主题 + QuizAppRoot
+│   ├── model/                       # Question / SubjectProgress / Subjects
+│   ├── ai/
+│   │   ├── AiModels.kt              # ChatMessage / AiSettings / AiStreamEvent / QuizAiClient 接口
+│   │   ├── AiSettingsStore.kt       # 设置读写接口 + SharedPreferences 实现（quiz_ai）
+│   │   ├── AiPromptBuilder.kt       # system prompt、作答情况描述、快捷提问、题干纯文本化
+│   │   ├── SseParser.kt             # SSE 行 / data 负载解析（delta、[DONE]、error）
+│   │   └── HttpQuizAiClient.kt      # HttpURLConnection 流式实现：POST /api/chat、GET /health、取消即断开
+│   ├── data/
+│   │   ├── BankParser.kt            # org.json 解析题库文件
+│   │   ├── QuizRepository.kt        # 仓库接口 + DefaultQuizRepository（Room 实现 + 图形索引 + 版本重导）
+│   │   └── db/                      # 4 张表 + DAO + QuizDatabase（含 1→2 迁移）+ 统计 / 恢复用投影（SubjectStatRow、LastChoiceRow）
+│   └── ui/
+│       ├── AppViewModel.kt          # 导入题库、页面导航、刷题会话、续做位置、重置、问 AI 会话与设置
+│       ├── QuizAppRoot.kt           # 根组件：按 Screen 切换 4 个页面，并把 AI 状态 / 回调传给刷题页
+│       ├── home/HomeScreen.kt       # 首页：总进度 + 科目进度 + 专项入口 + 重置（确认弹窗 + 提示条）
+│       ├── list/QuestionListScreen.kt  # 错题本 / 收藏列表（stemPreview 一行摘要）
+│       ├── quiz/                    # QuizUiState + QuizScreen（Pager 刷题页 + 题目抽屉 + 图形显示/缩放 + 问 AI 入口）
+│       │   └── StemText.kt          # 题干轻量排版解析：段落 / 代码块 / 图形占位 / 行内代码 / 列表摘要
+│       ├── ai/                      # AiUiState + AiChatSheet（对话面板、设置弹窗、错误卡片）+ AiMarkdown（轻量 Markdown）
+│       └── theme/                   # 色板、答对/答错语义色、字体
+└── app/src/test/java/com/example/quizapp/
+    ├── FakeQuizRepository.kt        # 内存版仓库
+    ├── FakeQuizAiClient.kt          # 可编排的假 AI 客户端 + 内存设置存储
+    ├── AppViewModelTest.kt          # 34 个单元测试（导入、先选后确定、滑动跳题 / 回看、续做、恢复已答答案 / 重做本题、错题、收藏、重置、导航）
+    ├── AppViewModelAiTest.kt        # 14 个「问 AI」ViewModel 测试（提示词、流式、停止、重试、每题历史、设置与连接测试）
+    ├── StemTextTest.kt              # 8 个题干解析单元测试
+    ├── AiPromptBuilderTest.kt       # 5 个提示词构造单元测试
+    ├── SseParserTest.kt             # 8 个 SSE 解析单元测试
+    ├── HttpQuizAiClientTest.kt      # 14 个 HTTP 客户端测试（本机 HttpServer 实测请求 / SSE / 错误映射 / health）
+    └── AiMarkdownTest.kt            # 6 个 AI 回复 Markdown 解析与渲染测试
+```
+
+## 数据库设计（Room，version 2）
+
+| 表 | 主键 | 作用 |
+|---|---|---|
+| `questions` | `id`（year×100+number） | 题库：年份、题号、科目、题干（轻量排版文本）、四个选项、答案、是否含图、解析 |
+| `question_progress` | `questionId` | 每题作答记录：作答次数、答错次数、上次所选、上次是否正确、更新时间 |
+| `favorites` | `questionId` | 收藏表，`createdAt` 用于排序 |
+| `session_positions` | `sessionKey` | 续做位置：`subject:科目名` / `wrong` / `favorite` → 上次所在题目 id |
+
+- **错题本** = `question_progress.lastCorrect = 0` 的题（答错进入，重做答对自动移出）
+- **分类进度** = 按 `subject` 聚合 `questions LEFT JOIN question_progress`
+- **恢复红绿标记** = 进入练习时读取 `question_progress` 的 `lastChosen`（`lastCorrect` 由所选与答案比对得出），把对应题目标成已判状态；不改表结构
+- **续做**：进入练习时按题目 id 在题单中定位上次位置；结算或「再刷一遍」会清掉该入口的记录，重置会清空整张表
+- 版本迁移：`version 1 → 2` 用 `MIGRATION_1_2` 新建 `session_positions`，保留已有答题记录与收藏（已在装有 v1 数据的模拟器上实测升级成功）
+- 作答时用 `@Upsert` 先读后写累加，读取、写入都在 `Dispatchers.IO`
+- 图形索引不进数据库：`DefaultQuizRepository` 启动时把 `assets/figures/index.json` 读进内存，组装 `Question` 时挂上 `figure` 字段，并把 `hasFigure` 统一按「是否真的有裁图」计算（修正了以前按关键词猜出的 11 个误报 / 漏报）
+- **题库版本重导入**：`questions.json` 的 `version` 字段与 `SharedPreferences(quiz_bank)` 里记录的版本不一致时，启动会重新导入 `questions` 表；答题记录 / 错题本 / 收藏 / 续做位置按题目 id 关联，不受影响（本次实测 4 题进度、3 道错题、1 条收藏均保留）
+- **AI 相关存储不在数据库里**：AI 设置（后端地址 / 模型 / 口令）在 `SharedPreferences(quiz_ai)`；对话只在 `AppViewModel` 内存中按题目保留（最多 30 题），里程碑 3 不需要新的 Room 迁移
+
+## 关键设计说明
+
+- **状态与界面分离**：`AppViewModel` 持有 `screen / home / session / favoriteIds / wrongQuestions / favoriteQuestions` 六个 `StateFlow`，以及 AI 相关的 `aiChat / aiSettings / aiConnection`；界面只读状态、回调事件。`QuizScreen` 无状态，可直接 `@Preview`；AI 相关回调打包成 `AiCallbacks`（全部有默认空实现），不给旧 `@Preview` 增加负担
+- **先选后确定的状态机**：每道题的作答状态是 `QuestionAnswer(selectedOption, judged, correct)`，按题下标存在 `QuizUiState.answers` 里；`selectOption()` 只改选择（不写库、可改选），`confirmAnswer()` 才判正误并写库，`nextQuestion()` 要求当前题已判。`judgedCount / correctCount` 由 `answers` 派生，回看已判过的题不会重复计分；结算页按「答对 / 已答」统计。
+- **已答答案的保存与恢复**：数据库 `question_progress.lastChosen / lastCorrect` 本来就是每题最近一次作答；`startSession()` 加载题目后调用 `repository.lastChoices()`（`SELECT questionId, lastChosen FROM question_progress`），把有记录的题按「题目下标 → `QuestionAnswer(selected, judged = true, correct = chosen == answerIndex)`」塞进 `QuizUiState.answers`，所以选项配色、解析卡、顶部计数、题目抽屉、结算页全部自动生效，不需要改渲染逻辑。若题库答案键更新，正确性按当前 `answerIndex` 重算。`redoCurrentQuestion()` 只把当前题从本轮 `answers` 里移除（不删库），重新选、点「确定」后走原来的 `recordAnswer()` 覆盖保存；「再刷一遍」重建空 `answers` 的会话但不删库，重置才清空 `question_progress`。
+- **滑动切题与抽屉跳题**：`QuestionPagerContent` 里 `HorizontalPager` 承载每一题（`key` 用题目 id），滑动停下后 `snapshotFlow { pagerState.settledPage }` 同步给 `goToQuestion()`；反向由 `LaunchedEffect(state.currentIndex)` 把 Pager 滚到目标页（相邻页 `animateScrollToPage`，抽屉远距离跳转 `scrollToPage` 直接定位）。`goToQuestion()` 同时把新位置写进续做位置。
+- **续做位置与并发**：每次切题 / 退出时把当前题 id 写入 `session_positions`，结算 / 重新开始 / 重置时清除；`AppViewModel` 记录最近一次位置写入任务，开始新练习或重置前先 `join()`，避免读到旧位置。
+- **重置范围**：清空 `question_progress` + `session_positions`（同一事务），**不清空 `favorites`**；首页弹窗里明确告知用户，确认后底部 Snackbar 反馈。
+- **图形显示**：`QuestionFigure` 用 `produceState` 在 `Dispatchers.IO` 从 assets 解码（`BitmapFactory` → `ImageBitmap`），白底圆角 `Surface` 适配深色主题，按图片宽高比 `aspectRatio` 撑满宽度；点击弹 `Dialog` 全屏预览，`detectTransformGestures` + `graphicsLayer` 实现缩放/平移。图形索引缺失或图片解码失败时只显示一行提示，不影响答题。
+- **题干渲染**：`StemText.parseStem()` 把 `stem` 解析成 `Paragraph / Code / Figure` 块列表；`StemContent` 按顺序渲染（段落 `Text` 支持行内反引号代码 → 等宽 + 浅底 `SpanStyle`；代码块 `StemCodeBlock` 用 `FontFamily.Monospace`、`softWrap = false` + `horizontalScroll`；`{{figure}}` 处调用 `QuestionFigure`）。列表页用 `stemPreview()` 把排版文本压成一行摘要，不显示围栏 / 占位符 / 反引号。
+- **问 AI 的状态机**：`AiChatUiState` 包含题目 id、标题、system prompt、快捷提问、可见消息、`streaming`、`error`。流式期间最后一条永远是 `assistant` 占位消息，`Delta` 直接拼到它后面（不可变列表复制，StateFlow 驱动重组）；`Error` 只移除「内容为空」的占位消息，已收到的半截内容保留供阅读、重试时丢弃；`stopAi()` 与关面板 / 切题 / 回首页 / 重置都会取消 `aiJob` 并清理进行中的状态。同一题重开面板会恢复对话；不同题的对话互相独立，`goHome` / 重置只清面板不丢历史（内存里保留到退出 App）
+- **问 AI 的网络与取消**：`HttpQuizAiClient.stream()` 是冷流（`channelFlow` + `flowOn(ioDispatcher)`），每次收集才发请求；协程取消时监听子任务立刻 `disconnect()`，既让 App 侧 `readLine` 返回，也让服务端 `res.on('close')` 触发 `AbortController` 停止上游。HTTP 状态码映射成中文提示（401/403 口令、404 地址错、429 频繁、5xx 服务不可用 + 服务端 `error.message`）；连接失败也会给出「请确认服务已启动且地址正确」的提示
+- **AI 回复渲染**：`AiMarkdown` 独立于题干的 `StemText`（题干有 `{{figure}}` 语义，AI 回复需要处理 `**粗体**`、标题、列表），同样是纯函数解析（`parseMarkdown` / `markdownAnnotated`），都有 JVM 单测；`SelectionContainer` 包住 AI 气泡方便长按复制
+- **可测试性**：`QuizRepository`、`QuizAiClient`、`AiSettingsStore` 都是接口，`AppViewModel` 构造注入；单元测试用 `FakeQuizRepository`、`FakeQuizAiClient`（可编排流式脚本：分段回复 / 中途报错 / 挂起后取消）、`InMemoryAiSettingsStore` + `kotlinx-coroutines-test`，不依赖 Android / Room / 网络；HTTP 客户端另有 14 个测试用 JDK 自带 `HttpServer` 起临时服务实测
+- **手动依赖注入**：`QuizApplication` 里懒加载 `QuizDatabase`、`QuizRepository`、`AiSettingsStore`、`QuizAiClient`，根组件通过 `viewModelFactory` 注入。依赖仍少，暂不引入 Hilt
+- **圆角/间距/配色**：卡片 `RoundedCornerShape(14~16.dp)`、页面左右 `20.dp`、主色 `#2563EB`，答对/答错语义色统一由 `MaterialTheme.quizColors` 提供；AI 气泡沿用同一套配色（用户气泡 `primaryContainer`、AI 气泡带描边、错误卡片 `errorContainer`）
+
+## 下一步（按路线图）
+
+- **里程碑 4（建议）**：按年份 / 随机组卷练习；模拟考试计时与交卷；间隔重复复习（按遗忘曲线安排错题）；官方文字解析批量补全并支持导入；AI 对话持久化（Room 新表 + 迁移）、多轮总结 / 追问书签
+- **AI 方向增强**：把「问 AI」扩展到错题本 / 收藏列表整页；支持联网搜索或知识库；多模型切换（不同后端 / 模型配置）；把题目配图上传给支持视觉的模型；BYOK 模式（用户自己的 Key 经代理转发、不落盘）
+- **其他**：选项里若有代码 / 分条内容套用同样的轻量排版解析；深色主题下截一张 AI 面板的图补充文档；用 GitHub Actions 跑单测并发布 APK
