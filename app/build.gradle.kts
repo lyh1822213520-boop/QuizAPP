@@ -12,13 +12,17 @@ android {
         applicationId = "com.example.quizapp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        // 版本号规则：主版本 × 10000 + 次版本 × 100 + 修订号
+        versionCode = 10000
+        versionName = "1.0.0"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // 个人学习项目：release 暂用 debug 签名，保证从 GitHub Releases 下载的 APK 可以直接覆盖安装；
+            // 正式上架应用商店时应替换为自己的发布密钥（keystore 不要提交进仓库）
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

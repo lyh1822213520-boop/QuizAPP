@@ -1,6 +1,8 @@
 # 刷题助手 QuizApp
 
-一个用 **Kotlin + Jetpack Compose + Material 3 + Room** 写的 Android 刷题应用。题库来自 **2009–2025 年全国硕士研究生招生考试 408（计算机学科专业基础综合）真题** 的单选部分，共 677 道单选题。目前完成到 **里程碑 4**：在里程碑 2（按科目刷题、错题本、收藏、续做位置、重置进度、题干与图形排版）和里程碑 3（「问 AI」流式讲解）的基础上，为全部 677 道题补齐了**参考解析**（按年份维护在 `tools/explanations/`，合并进题库 version 3），解析卡直接显示解析并标注「由 AI 生成，仅供学习参考」；同时产出了「自行导入题目与解析」入口的[设计方案](docs/import-design.md)（尚未实现）。
+> **最新版本：[v1.0.0](https://github.com/lyh1822213520-boop/QuizAPP/releases/tag/v1.0.0)** · 安装包下载：[Releases](https://github.com/lyh1822213520-boop/QuizAPP/releases/latest)（`QuizApp-v1.0.0.apk`，Android 8.0 及以上，允许安装未知来源应用即可安装）· 变更记录：[CHANGELOG.md](CHANGELOG.md)
+
+一个用 **Kotlin + Jetpack Compose + Material 3 + Room** 写的 Android 刷题应用。题库来自 **2009–2025 年全国硕士研究生招生考试 408（计算机学科专业基础综合）真题** 的单选部分，共 677 道单选题。**v1.0.0** 汇总了里程碑 1–4 的全部功能：在按科目刷题、错题本、收藏、续做位置、重置进度、题干与图形排版（里程碑 2）和「问 AI」流式讲解（里程碑 3）的基础上，为全部 677 道题补齐了**参考解析**（按年份维护在 `tools/explanations/`，合并进题库 version 3），解析卡直接显示解析并标注「由 AI 生成，仅供学习参考」；同时产出了「自行导入题目与解析」入口的[设计方案](docs/import-design.md)（尚未实现）。
 
 ## 已完成的功能（里程碑 4）
 
@@ -171,9 +173,10 @@ python tools/extract_figures.py --sheet ../figure_review   # 输出 77 张 webp 
 ## 如何运行
 
 1. 用 **Android Studio** 打开本目录 `QuizApp/`，等待 Gradle Sync 完成。
-2. 选模拟器或真机，点击 Run。首次启动会把 677 道题（含参考解析）导入 Room（约 1 秒，仅第一次）；之后题库 `version` 变了（例如本次升到 version 3）会自动重导题目表，不丢进度。
+2. 选模拟器或真机，点击 Run。首次启动会把 677 道题（含参考解析）导入 Room（约 1 秒，仅第一次）；之后题库 `version` 变了会自动重导题目表，不丢进度。
+   - 不想自己编译：直接到 [Releases](https://github.com/lyh1822213520-boop/QuizAPP/releases/latest) 下载 `QuizApp-v1.0.0.apk` 安装（release 构建，目前使用 debug 签名，仅供个人学习安装体验）
 3. 要用「问 AI」：先在本机启动后端代理（见上文「启动 AI 后端」，没 Key 也能用模拟模式），再在 App 的「问 AI → 设置」里确认后端地址并「测试连接」→ 保存。
-4. 命令行验证（本机已验证通过：**92 个单测全过，生成 debug APK**）：
+4. 命令行验证（本机已验证通过：**92 个单测全过，生成 debug 与 release APK**）：
 
 ```bash
 export JAVA_HOME="D:/Android/Android studio/jbr"
@@ -200,6 +203,7 @@ QuizApp/
 ├── app/src/main/assets/
 │   ├── questions.json               # 677 道题（version 3，题干为轻量排版文本，含参考解析）
 │   └── figures/                     # 77 张图形 WebP + index.json
+├── CHANGELOG.md                     # 版本变更记录（v1.0.0）
 ├── docs/
 │   ├── screenshots/                 # 01–26 实测截图
 │   └── import-design.md             # 「自行导入题目与解析」入口设计方案（落地前评审稿）

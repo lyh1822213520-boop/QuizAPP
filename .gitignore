@@ -16,3 +16,5 @@ server/.env
 server/node_modules/
 .shots/
 *.log
+# 编辑器 / 预览缓存
+*.miora
