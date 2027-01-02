@@ -1046,7 +1046,7 @@ private fun ResultContent(
                 .height(50.dp),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text(text = "返回首页", style = MaterialTheme.typography.titleMedium)
+            Text(text = "返回刷题", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(24.dp))
     }

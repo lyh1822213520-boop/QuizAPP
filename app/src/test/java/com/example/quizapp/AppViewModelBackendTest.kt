@@ -22,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** 后端调试登录（ViewModel）与 Dock「刷题」入口的单元测试 */
+/** 后端调试登录（ViewModel）与底部导航（刷题页 / 主页 / 子页面）的单元测试 */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelBackendTest {
 
@@ -42,21 +42,12 @@ class AppViewModelBackendTest {
         options = listOf("A", "B", "C", "D"),
         answerIndex = 1,
     )
-    private val osQ23 = Question(
-        id = 202523L,
-        year = 2025,
-        number = 23,
-        subject = Subjects.OPERATING_SYSTEM,
-        stem = "示例题干 2025-23",
-        options = listOf("A", "B", "C", "D"),
-        answerIndex = 0,
-    )
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = FakeQuizRepository()
-        repository.seed(dsQ1, osQ23)
+        repository.seed(dsQ1)
         aiClient = FakeQuizAiClient()
         aiSettingsStore = InMemoryAiSettingsStore()
         backendClient = FakeQuizBackendClient()
@@ -202,51 +193,60 @@ class AppViewModelBackendTest {
         assertNull(viewModel.backend.value.error)
     }
 
-    // ---------- Dock「刷题」入口 ----------
+    // ---------- 底部 Dock：刷题页（408 真题）/ 主页（登录）/ 子页面 ----------
 
     @Test
-    fun openQuickPractice_opensLastPracticedSubject_orDefaultsToDataStructure() = runTest(dispatcher) {
+    fun initialScreen_isPractice_andDockTabsSwitchBetweenPracticeAndHome() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        // 还没选过科目 → 默认数据结构
-        viewModel.openQuickPractice()
-        advanceUntilIdle()
-        assertEquals(Screen.Quiz, viewModel.screen.value)
-        assertEquals(Subjects.DATA_STRUCTURE, viewModel.sessionTitle.value)
-        assertEquals(listOf(dsQ1), viewModel.session.value?.questions)
+        // 启动默认在「刷题」页（原来的 408 统考真题界面）
+        assertEquals(Screen.Practice, viewModel.screen.value)
 
-        // 已经在刷题页再点「刷题」：不重开、不重置进度
-        viewModel.openQuickPractice()
-        advanceUntilIdle()
-        assertEquals(Screen.Quiz, viewModel.screen.value)
-
-        // 去主页后练过操作系统 → 再点「刷题」进入操作系统
+        // Dock 点「主页」→ 主页（只放登录）
         viewModel.goHome()
-        advanceUntilIdle()
-        viewModel.openSubject(Subjects.OPERATING_SYSTEM)
-        advanceUntilIdle()
-        assertEquals(Subjects.OPERATING_SYSTEM, viewModel.sessionTitle.value)
-        viewModel.goHome()
-        advanceUntilIdle()
+        assertEquals(Screen.Home, viewModel.screen.value)
 
-        viewModel.openQuickPractice()
-        advanceUntilIdle()
-        assertEquals(Screen.Quiz, viewModel.screen.value)
-        assertEquals(Subjects.OPERATING_SYSTEM, viewModel.sessionTitle.value)
-        assertEquals(listOf(osQ23), viewModel.session.value?.questions)
+        // Dock 点「刷题」→ 回到刷题页
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
     }
 
     @Test
-    fun openQuickPractice_fromListScreen_entersQuiz() = runTest(dispatcher) {
+    fun quizSession_exitOrDockHome_returnsToPracticeOrHome() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
-        viewModel.openWrongBook()
-        assertEquals(Screen.WrongBook, viewModel.screen.value)
 
-        viewModel.openQuickPractice()
+        viewModel.openSubject(Subjects.DATA_STRUCTURE)
         advanceUntilIdle()
         assertEquals(Screen.Quiz, viewModel.screen.value)
         assertEquals(Subjects.DATA_STRUCTURE, viewModel.sessionTitle.value)
+
+        // 会话里点「退出」/ Dock「刷题」→ 回到刷题页（408 真题主页面）
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
+
+        // 再进会话，点 Dock「主页」→ 主页（登录）
+        viewModel.openSubject(Subjects.DATA_STRUCTURE)
+        advanceUntilIdle()
+        assertEquals(Screen.Quiz, viewModel.screen.value)
+        viewModel.goHome()
+        assertEquals(Screen.Home, viewModel.screen.value)
+    }
+
+    @Test
+    fun listScreens_dockQuizBackToPractice() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.openWrongBook()
+        assertEquals(Screen.WrongBook, viewModel.screen.value)
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
+
+        viewModel.openFavorites()
+        assertEquals(Screen.Favorites, viewModel.screen.value)
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
     }
 }

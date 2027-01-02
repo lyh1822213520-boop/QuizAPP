@@ -8,8 +8,8 @@
 
 - **408 真题题库**：`assets/questions.json` 首次启动自动导入 Room（677 题：数据结构 184、计算机组成原理 187、操作系统 170、计算机网络 136）；题库 `version` 变化时自动重新导入，不动答题记录
 - **参考解析（677 题全覆盖）**：每道题都有一份按题号维护的参考解析（`tools/explanations/YYYY.json`，平均约 100 字，见「题库是怎么来的」）；解析卡在判定后直接显示，支持 `行内代码` 轻量渲染，底部注明「参考解析 · 由 AI 生成，仅供学习参考」；没有解析的题（如以后新增的年份）仍回退为「题库暂未收录本题的文字解析，正确答案是 X」
-- **首页**：总进度（已练 x/677、正确率）、4 个科目卡片（已练/正确率/进度条）、错题本与收藏入口、右上角「重置」、底部「账号」卡片（后端调试登录）
-- **底部悬浮 Dock**：居中胶囊（圆角 + 阴影，悬浮在底部导航栏上方约 12dp，左右留白不贴边），两项「刷题」「主页」带图标与选中高亮（`FloatingDock` 放在各页面 Scaffold 的 bottomBar 槽，内容与 Snackbar 自动避让）；点「主页」回首页（刷题中点也会先记录续做位置并关闭 AI 面板），点「刷题」进入最近一次练习的科目（默认数据结构）并自动续做上次位置，已在刷题页时不重复打开
+- **刷题页（408 统考真题主页面，Dock「刷题」，App 启动默认页）**：总进度（已练 x/677、正确率）、4 个科目卡片（已练/正确率/进度条，点进去开始 / 续做）、错题本与收藏入口、右上角「重置」
+- **底部悬浮 Dock**：居中胶囊（圆角 + 阴影，悬浮在底部导航栏上方约 12dp，左右留白不贴边），两项「刷题」「主页」带图标与选中高亮（`FloatingDock` 放在各页面 Scaffold 的 bottomBar 槽，内容与 Snackbar 自动避让）。「刷题」= 回到 408 统考真题主页面（刷题会话 / 错题本 / 收藏都属于刷题这一侧，Dock 仍选中刷题；点它时先记录续做位置并关闭 AI 面板）；「主页」= 打开主页，目前主页只放后端账号登录入口，以后有需求再补充
 - **按科目练习**：从数据库按科目取题，题干上方带「科目 / 年份·题号 / 含图表」标签
 - **题干结构化排版**：程序代码保留换行与 4 空格缩进（按花括号 / 循环自动缩进，等宽字体独立代码块、超长横向滚动）；`I/II/III`、`①②`、`（1）` 等列表每项独占一行；`prev | data | next` 结点结构用行内等宽代码；填空横线统一为 `______`；原卷两栏并排的代码（如 P0/P1 伪代码）拆成先后两个代码块；2013#7 的邻接矩阵排成等宽矩阵块
 - **题目图形**：77 道含图 / 表的题已从原卷裁图（WebP，共约 1.2 MB）随 App 离线打包；图形按原卷位置插在题干段落之间（原表格里的单元格文字已从题干移除，不再重复），白底卡片显示示意图、表格、波形等，点击进入全屏预览（双指缩放 1x–4x + 拖动）
@@ -25,10 +25,10 @@
 - **后端代理（`server/`）**：零依赖 Node.js 服务（Node 18+），把 App 的请求转发到火山方舟（OpenAI 兼容 `chat/completions`，`stream: true`）并把 SSE 原样回传；**API Key 只存在服务端环境变量，不进 APK**；没配 Key 时自动进入模拟模式（返回一段固定演示文本）方便先联调整条链路；可选 `ACCESS_TOKEN` 访问口令校验
 - **错题本**：答错自动收录；在「错题重做」里答对后自动移出；可一键开始重做
 - **收藏**：刷题页右上角「☆ 收藏 / ★ 已收藏」随时切换，收藏页可开始练习
-- **重置学习进度**：首页右上角「重置」→ 二次确认 → 清空全部答题记录、正确率、错题本和各入口续做位置（收藏保留），底部提示「学习进度已清空」
-- **后端账号（调试登录）**：首页「账号」卡片点「登录」弹出调试登录框（后端地址 / 用户名 / 密码，默认 `10.0.2.2:8080`，可改成 `127.0.0.1:8080` 配合 `adb reverse`），调用 Spring Boot 后端 `POST /api/user/login`（`remote/HttpQuizBackendClient`，`HttpURLConnection` + `org.json`，零新依赖）；成功后 JWT 存进 `SharedPreferences(quiz_backend)` 的 `backend_jwt`（与 AI 的 `quiz_ai` 访问口令完全分开）、首页显示「已登录：昵称」、Logcat 打出 `BackendClient: 登录成功 jwt=...`；失败（401 用户名或密码错误 / 40001 参数错误 / 服务未启动等）在弹窗内显示中文原因；已登录后可「退出登录」（只清 token 与昵称，保留后端地址）
+- **重置学习进度**：刷题页右上角「重置」→ 二次确认 → 清空全部答题记录、正确率、错题本和各入口续做位置（收藏保留），底部提示「学习进度已清空」
+- **主页 · 后端账号（调试登录）**：主页目前只放登录：未登录显示「登录」按钮，点开调试登录弹窗（后端地址 / 用户名 / 密码，默认 `10.0.2.2:8080`，可改成 `127.0.0.1:8080` 配合 `adb reverse`），调用 Spring Boot 后端 `POST /api/user/login`（`remote/HttpQuizBackendClient`，`HttpURLConnection` + `org.json`，零新依赖）；成功后 JWT 存进 `SharedPreferences(quiz_backend)` 的 `backend_jwt`（与 AI 的 `quiz_ai` 访问口令完全分开）、主页显示「已登录：昵称」、Logcat 打出 `BackendClient: 登录成功 jwt=...`；失败（401 用户名或密码错误 / 40001 参数错误 / 服务未启动等）在弹窗内显示中文原因；已登录后可「退出登录」（只清 token 与昵称，保留后端地址）
 - **数据持久化**：作答记录、错题本、收藏、分类进度、续做位置全部存 Room，杀进程不丢；AI 设置存 SharedPreferences(`quiz_ai`)，后端登录会话存 SharedPreferences(`quiz_backend`)，AI 对话只在内存（退出 App 即清空）
-- 深色 / 浅色主题自适应；**112 个 JVM 单元测试全部通过**：34 个原有 ViewModel 测试 + 14 个「问 AI」ViewModel 测试 + **8 个后端登录 / Dock 入口 ViewModel 测试** + 8 个题干解析 + 8 个 SSE 解析 + 5 个提示词构造 + 14 个 AI HTTP 客户端（用本机临时 HTTP 服务跑真实请求）+ **12 个后端登录 HTTP 客户端测试**（真实请求、401/40001/500 文案映射、连接失败、地址规整）+ 6 个 Markdown 渲染 + **3 个题库资产质量测试**（677 题全部带参考解析且长度合理、题号唯一 / 答案与选项合法、解析无未渲染标记）
+- 深色 / 浅色主题自适应；**113 个 JVM 单元测试全部通过**：34 个原有 ViewModel 测试 + 14 个「问 AI」ViewModel 测试 + **9 个后端登录 / 底部导航 ViewModel 测试** + 8 个题干解析 + 8 个 SSE 解析 + 5 个提示词构造 + 14 个 AI HTTP 客户端（用本机临时 HTTP 服务跑真实请求）+ **12 个后端登录 HTTP 客户端测试**（真实请求、401/40001/500 文案映射、连接失败、地址规整）+ 6 个 Markdown 渲染 + **3 个题库资产质量测试**（677 题全部带参考解析且长度合理、题号唯一 / 答案与选项合法、解析无未渲染标记）
 
 ## 截图（Android 17 / API 37 模拟器实测，真实题库数据）
 
@@ -64,11 +64,11 @@
 |---|---|
 | ![参考解析](docs/screenshots/25_reference_explanation.png) | ![答错解析](docs/screenshots/26_explanation_wrong.png) |
 
-| 首页底部悬浮 Dock（刷题 / 主页） | 后端调试登录弹窗 |
+| 刷题页（Dock「刷题」选中） | 主页 · 后端登录弹窗 |
 |---|---|
-| ![首页 Dock](docs/screenshots/27_home_dock.png) | ![后端登录弹窗](docs/screenshots/28_backend_login_dialog.png) |
+| ![刷题页 Dock](docs/screenshots/27_practice_dock.png) | ![后端登录弹窗](docs/screenshots/28_backend_login_dialog.png) |
 
-| 登录成功：已登录 + 昵称 | 刷题页 Dock（刷题选中） |
+| 主页：已登录（昵称 + 后端地址） | 刷题会话页 Dock（刷题选中） |
 |---|---|
 | ![已登录](docs/screenshots/29_home_logged_in.png) | ![刷题页 Dock](docs/screenshots/30_quiz_dock.png) |
 
@@ -186,7 +186,7 @@ python tools/extract_figures.py --sheet ../figure_review   # 输出 77 张 webp 
 2. 选模拟器或真机，点击 Run。首次启动会把 677 道题（含参考解析）导入 Room（约 1 秒，仅第一次）；之后题库 `version` 变了会自动重导题目表，不丢进度。
    - 不想自己编译：直接到 [Releases](https://github.com/lyh1822213520-boop/QuizAPP/releases/latest) 下载 `QuizApp-v1.0.0.apk` 安装（release 构建，目前使用 debug 签名，仅供个人学习安装体验）
 3. 要用「问 AI」：先在本机启动后端代理（见上文「启动 AI 后端」，没 Key 也能用模拟模式），再在 App 的「问 AI → 设置」里确认后端地址并「测试连接」→ 保存。
-4. 命令行验证（本机已验证通过：**112 个单测全过，生成 debug 与 release APK**）：
+4. 命令行验证（本机已验证通过：**113 个单测全过，生成 debug 与 release APK**）：
 
 ```bash
 export JAVA_HOME="D:/Android/Android studio/jbr"
@@ -236,11 +236,12 @@ QuizApp/
 │   │   ├── QuizRepository.kt        # 仓库接口 + DefaultQuizRepository（Room 实现 + 图形索引 + 版本重导）
 │   │   └── db/                      # 4 张表 + DAO + QuizDatabase（含 1→2 迁移）+ 统计 / 恢复用投影（SubjectStatRow、LastChoiceRow）
 │   └── ui/
-│       ├── AppViewModel.kt          # 导入题库、页面导航、刷题会话、续做位置、重置、问 AI、后端调试登录状态、Dock 的 openQuickPractice
+│       ├── AppViewModel.kt          # 导入题库、页面导航（刷题页 / 主页 / 刷题会话 / 列表）、刷题会话、续做位置、重置、问 AI、后端调试登录状态、Dock 切换（goPractice / goHome）
 │       ├── BackendUiState.kt        # 后端账号（调试）状态：会话 / 上次地址 / 登录中 / 错误 / 成功提示
-│       ├── QuizAppRoot.kt           # 根组件：按 Screen 切换 4 个页面，接好 AI 回调、后端登录回调与 Dock 切换
+│       ├── QuizAppRoot.kt           # 根组件：按 Screen 切换页面（默认刷题页），返回键 / 退出 / 返回回刷题页，接好 AI 回调、后端登录回调与 Dock 切换
 │       ├── components/FloatingDock.kt # 底部悬浮 Dock（DockTab.Quiz / DockTab.Home，胶囊 + 图标 + 选中动画）
-│       ├── home/HomeScreen.kt       # 首页：总进度 + 科目进度 + 专项入口 + 账号卡片 / 后端登录弹窗 + 重置 + Dock
+│       ├── practice/PracticeScreen.kt # 刷题页（408 统考真题主页面）：总进度 + 科目进度 + 专项入口 + 重置 + Dock（选中刷题）
+│       ├── home/HomeScreen.kt       # 主页：目前只放后端账号登录（账号卡片 + 登录弹窗 + Dock 选中主页）
 │       ├── list/QuestionListScreen.kt  # 错题本 / 收藏列表（stemPreview 一行摘要 + Dock）
 │       ├── quiz/                    # QuizUiState + QuizScreen（Pager 刷题页 + 题目抽屉 + 图形显示/缩放 + 问 AI 入口）
 │       │   └── StemText.kt          # 题干轻量排版解析：段落 / 代码块 / 图形占位 / 行内代码 / 列表摘要
@@ -252,7 +253,7 @@ QuizApp/
     ├── FakeQuizBackendClient.kt     # 假后端客户端 + 内存会话存储
     ├── AppViewModelTest.kt          # 34 个单元测试（导入、先选后确定、滑动跳题 / 回看、续做、恢复已答答案 / 重做本题、错题、收藏、重置、导航）
     ├── AppViewModelAiTest.kt        # 14 个「问 AI」ViewModel 测试（提示词、流式、停止、重试、每题历史、设置与连接测试）
-    ├── AppViewModelBackendTest.kt   # 8 个后端登录 / Dock 入口 ViewModel 测试（成功保存会话、失败报错、本地校验、退出登录、openQuickPractice）
+    ├── AppViewModelBackendTest.kt   # 9 个后端登录 / 底部导航测试（成功保存会话、失败报错、本地校验、退出登录、初始刷题页与 Dock 切换）
     ├── StemTextTest.kt              # 8 个题干解析单元测试
     ├── AiPromptBuilderTest.kt       # 5 个提示词构造单元测试
     ├── SseParserTest.kt             # 8 个 SSE 解析单元测试

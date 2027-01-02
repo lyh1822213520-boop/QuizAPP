@@ -133,14 +133,14 @@ class AppViewModelTest {
     }
 
     @Test
-    fun openSubject_withNoQuestions_staysOnHome() = runTest(dispatcher) {
+    fun openSubject_withNoQuestions_staysOnPractice() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         viewModel.openSubject(Subjects.OPERATING_SYSTEM)
         advanceUntilIdle()
 
-        assertEquals(Screen.Home, viewModel.screen.value)
+        assertEquals(Screen.Practice, viewModel.screen.value)
         assertNull(viewModel.session.value)
     }
 
@@ -666,7 +666,7 @@ class AppViewModelTest {
         viewModel.startWrongPractice()
         advanceUntilIdle()
 
-        assertEquals(Screen.Home, viewModel.screen.value)
+        assertEquals(Screen.Practice, viewModel.screen.value)
         assertNull(viewModel.session.value)
     }
 
@@ -889,10 +889,11 @@ class AppViewModelTest {
     // ---------- 导航 ----------
 
     @Test
-    fun navigation_betweenHomeListsAndQuiz() = runTest(dispatcher) {
+    fun navigation_betweenPracticeListsQuizAndHomeTab() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
-        assertEquals(Screen.Home, viewModel.screen.value)
+        // App 启动默认停在「刷题」页（408 统考真题主页面），主页（登录）是另一个 Dock Tab
+        assertEquals(Screen.Practice, viewModel.screen.value)
 
         viewModel.openWrongBook()
         assertEquals(Screen.WrongBook, viewModel.screen.value)
@@ -905,6 +906,9 @@ class AppViewModelTest {
         assertEquals(cnKey, "subject:${Subjects.COMPUTER_NETWORK}")
         assertEquals(cnQ35.id, viewModel.session.value?.currentQuestion?.id)
 
+        // Dock「刷题」回到刷题页；Dock「主页」切到主页（目前只放登录）
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
         viewModel.goHome()
         assertEquals(Screen.Home, viewModel.screen.value)
     }

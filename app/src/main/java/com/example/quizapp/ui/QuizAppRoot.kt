@@ -13,12 +13,16 @@ import com.example.quizapp.ui.ai.AiUiState
 import com.example.quizapp.ui.components.DockTab
 import com.example.quizapp.ui.home.HomeScreen
 import com.example.quizapp.ui.list.QuestionListScreen
+import com.example.quizapp.ui.practice.PracticeScreen
 import com.example.quizapp.ui.quiz.QuizScreen
 
 /**
- * 应用根组件：根据 [Screen] 切换首页 / 刷题页 / 错题本 / 收藏。
- * ViewModel 由 Application 里的依赖容器手工创建，不依赖 Hilt。
- * 底部悬浮 Dock 的「主页 / 刷题」切换也在这里接到 ViewModel。
+ * 应用根组件：按 [Screen] 切换页面，ViewModel 由 Application 里的依赖容器手工创建，不依赖 Hilt。
+ *
+ * 页面结构：
+ * - 底部 Dock 两个主 Tab：**刷题**（[Screen.Practice]，408 统考真题主页面，App 启动默认页）与 **主页**（[Screen.Home]，目前只放登录）
+ * - 刷题侧子页面：[Screen.Quiz]（刷题会话）、[Screen.WrongBook]（错题本）、[Screen.Favorites]（我的收藏）
+ * - 系统返回键 / 会话「退出」/ 列表「返回」统一回到刷题页
  */
 @Composable
 fun QuizAppRoot() {
@@ -61,28 +65,32 @@ fun QuizAppRoot() {
     val onSelectDockTab: (DockTab) -> Unit = remember(viewModel) {
         { tab ->
             when (tab) {
-                DockTab.Home -> viewModel.goHome()
-                DockTab.Quiz -> viewModel.openQuickPractice()
+                DockTab.Quiz -> viewModel.goPractice() // 刷题：回到 408 真题主页面
+                DockTab.Home -> viewModel.goHome() // 主页：目前只放登录
             }
         }
     }
 
-    // 系统返回键：子页面一律回到首页
-    BackHandler(enabled = screen != Screen.Home) { viewModel.goHome() }
+    // 系统返回键：只要不在刷题主页面，一律先回到刷题页
+    BackHandler(enabled = screen != Screen.Practice) { viewModel.goPractice() }
 
     when (screen) {
         Screen.Home -> HomeScreen(
+            backend = backend,
+            onBackendLogin = viewModel::loginBackend,
+            onBackendLogout = viewModel::logoutBackend,
+            onBackendMessageShown = viewModel::consumeBackendMessage,
+            onClearBackendError = viewModel::clearBackendError,
+            onSelectTab = onSelectDockTab,
+        )
+
+        Screen.Practice -> PracticeScreen(
             state = home,
             onSubjectClick = viewModel::openSubject,
             onOpenWrongBook = viewModel::openWrongBook,
             onOpenFavorites = viewModel::openFavorites,
             onResetProgress = viewModel::resetProgress,
             onRetry = viewModel::retryLoading,
-            backend = backend,
-            onBackendLogin = viewModel::loginBackend,
-            onBackendLogout = viewModel::logoutBackend,
-            onBackendMessageShown = viewModel::consumeBackendMessage,
-            onClearBackendError = viewModel::clearBackendError,
             onSelectTab = onSelectDockTab,
         )
 
@@ -98,7 +106,7 @@ fun QuizAppRoot() {
                     onNext = viewModel::nextQuestion,
                     onGoToQuestion = viewModel::goToQuestion,
                     onRestart = viewModel::restartSession,
-                    onExit = viewModel::goHome,
+                    onExit = viewModel::goPractice,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onRedoQuestion = viewModel::redoCurrentQuestion,
                     ai = aiState,
@@ -116,7 +124,7 @@ fun QuizAppRoot() {
             actionLabel = "开始重做",
             onStart = viewModel::startWrongPractice,
             onToggleFavorite = viewModel::toggleFavorite,
-            onBack = viewModel::goHome,
+            onBack = viewModel::goPractice,
             onSelectTab = onSelectDockTab,
         )
 
@@ -128,7 +136,7 @@ fun QuizAppRoot() {
             actionLabel = "开始练习",
             onStart = viewModel::startFavoritePractice,
             onToggleFavorite = viewModel::toggleFavorite,
-            onBack = viewModel::goHome,
+            onBack = viewModel::goPractice,
             onSelectTab = onSelectDockTab,
         )
     }

@@ -14,7 +14,6 @@ import com.example.quizapp.ai.QuizAiClient
 import com.example.quizapp.data.QuizRepository
 import com.example.quizapp.model.Question
 import com.example.quizapp.model.SubjectProgress
-import com.example.quizapp.model.Subjects
 import com.example.quizapp.remote.BackendSession
 import com.example.quizapp.remote.BackendSessionStore
 import com.example.quizapp.remote.QuizBackendClient
@@ -34,9 +33,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 页面路由。两层结构：首页 ↔ 刷题 / 错题本 / 收藏 */
+/**
+ * 页面路由。
+ * - 底部 Dock 两个主 Tab：[Practice]（刷题页：408 统考真题主页面）与 [Home]（主页：目前只放后端登录）
+ * - [Quiz]（刷题会话）、[WrongBook]、[Favorites] 属于「刷题」这一侧的子页面
+ */
 sealed interface Screen {
     data object Home : Screen
+    data object Practice : Screen
     data object Quiz : Screen
     data object WrongBook : Screen
     data object Favorites : Screen
@@ -74,7 +78,7 @@ class AppViewModel(
     private val backendSessionStore: BackendSessionStore,
 ) : ViewModel() {
 
-    private val _screen = MutableStateFlow<Screen>(Screen.Home)
+    private val _screen = MutableStateFlow<Screen>(Screen.Practice)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     private val _home = MutableStateFlow(HomeUiState())
@@ -134,9 +138,6 @@ class AppViewModel(
     /** 当前刷题会话对应的入口 key（科目 / 错题重做 / 收藏练习） */
     private var sessionKey: String = ""
 
-    /** 最近一次练习的科目：底部 Dock 的「刷题」点进来时直接进入它（默认数据结构） */
-    private var lastSubject: String = Subjects.ALL.first()
-
     /** 最近一次位置写入任务：开始新会话或重置前先等它落库，避免读到旧位置 */
     private var positionJob: Job? = null
 
@@ -181,10 +182,8 @@ class AppViewModel(
 
     // ---------- 导航 ----------
 
-    fun openSubject(subject: String) {
-        lastSubject = subject
+    fun openSubject(subject: String) =
         startSession(KEY_SUBJECT_PREFIX + subject, subject) { repository.questionsOfSubject(subject) }
-    }
 
     fun startWrongPractice() =
         startSession(KEY_WRONG, "错题重做") { repository.wrongQuestionsOnce() }
@@ -201,19 +200,19 @@ class AppViewModel(
     }
 
     /**
-     * 底部 Dock 的「刷题」入口：进入最近一次练习的科目（没选过则默认「数据结构」），
-     * 会自动续做上次停下的位置；已经在刷题页时不做任何事。
+     * 底部 Dock 的「刷题」：回到刷题页（408 统考真题主页面）。
+     * 在刷题会话里点会先记录续做位置、关闭 AI 面板；错题本 / 收藏页点会回到刷题页。
      */
-    fun openQuickPractice() {
-        if (_screen.value == Screen.Quiz) return
-        openSubject(lastSubject)
-    }
+    fun goPractice() = leaveQuiz(Screen.Practice)
 
-    fun goHome() {
+    /** 底部 Dock 的「主页」（目前只放后端登录）；同样会先记录续做位置并关闭 AI 面板 */
+    fun goHome() = leaveQuiz(Screen.Home)
+
+    private fun leaveQuiz(target: Screen) {
         persistCurrentPosition()
         closeAiChatInternal()
         _aiConnection.value = AiConnectionState.Idle
-        _screen.value = Screen.Home
+        _screen.value = target
     }
 
     private fun startSession(key: String, title: String, loader: suspend () -> List<Question>) {

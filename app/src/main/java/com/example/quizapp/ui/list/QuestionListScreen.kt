@@ -63,8 +63,8 @@ fun QuestionListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            // 错题本 / 收藏属于「主页」这一侧，Dock 选中主页
-            FloatingDock(selected = DockTab.Home, onSelect = onSelectTab)
+            // 错题本 / 收藏属于「刷题」这一侧，Dock 选中刷题
+            FloatingDock(selected = DockTab.Quiz, onSelect = onSelectTab)
         },
         topBar = {
             TopAppBar(
