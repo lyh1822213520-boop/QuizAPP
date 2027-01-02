@@ -111,7 +111,6 @@ fun QuizAppRoot() {
                     onRedoQuestion = viewModel::redoCurrentQuestion,
                     ai = aiState,
                     aiCallbacks = aiCallbacks,
-                    onSelectTab = onSelectDockTab,
                 )
             }
         }
