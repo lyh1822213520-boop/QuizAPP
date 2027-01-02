@@ -2,6 +2,7 @@ package com.quizapp.backend.common;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -39,6 +40,15 @@ public class GlobalExceptionHandler {
                 ? fieldError.getDefaultMessage()
                 : "参数错误";
         return build(ErrorCode.BAD_REQUEST, msg);
+    }
+
+    /**
+     * 唯一索引兜底：并发注册同一用户名时，「先查再插」可能都查不到，最终由数据库唯一索引拦下，
+     * 转成 409 与查重失败的返回保持一致。
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<R<Void>> handleDuplicateKey(DuplicateKeyException e) {
+        return build(ErrorCode.CONFLICT, "用户名已存在");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
