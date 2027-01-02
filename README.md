@@ -2,14 +2,14 @@
 
 > **最新版本：[v1.0.0](https://github.com/lyh1822213520-boop/QuizAPP/releases/tag/v1.0.0)** · 安装包下载：[Releases](https://github.com/lyh1822213520-boop/QuizAPP/releases/latest)（`QuizApp-v1.0.0.apk`，Android 8.0 及以上，允许安装未知来源应用即可安装）· 变更记录：[CHANGELOG.md](CHANGELOG.md)
 
-一个用 **Kotlin + Jetpack Compose + Material 3 + Room** 写的 Android 刷题应用。题库来自 **2009–2025 年全国硕士研究生招生考试 408（计算机学科专业基础综合）真题** 的单选部分，共 677 道单选题。**v1.0.0** 汇总了里程碑 1–4 的全部功能：在按科目刷题、错题本、收藏、续做位置、重置进度、题干与图形排版（里程碑 2）和「问 AI」流式讲解（里程碑 3）的基础上，为全部 677 道题补齐了**参考解析**（按年份维护在 `tools/explanations/`，合并进题库 version 3），解析卡直接显示解析并标注「由 AI 生成，仅供学习参考」；同时产出了「自行导入题目与解析」入口的[设计方案](docs/import-design.md)（尚未实现）。
+一个用 **Kotlin + Jetpack Compose + Material 3 + Room** 写的 Android 刷题应用。题库来自 **2009–2025 年全国硕士研究生招生考试 408（计算机学科专业基础综合）真题** 的单选部分，共 677 道单选题。**v1.0.0** 汇总了里程碑 1–4 的全部功能：在按科目刷题、错题本、收藏、续做位置、重置进度、题干与图形排版（里程碑 2）和「问 AI」流式讲解（里程碑 3）的基础上，为全部 677 道题补齐了**参考解析**（按年份维护在 `tools/explanations/`，合并进题库 version 3），解析卡直接显示解析并标注「由 AI 生成，仅供学习参考」；同时产出了「自行导入题目与解析」入口的[设计方案](docs/import-design.md)（尚未实现）。此外，**W1 新增了 Spring Boot 后端 `backend/`**（注册 / 登录 / JWT 鉴权，MySQL 8），主页已接入后端登录，后续 W2 计划接入进度与收藏同步。
 
 ## 已完成的功能（里程碑 4）
 
 - **408 真题题库**：`assets/questions.json` 首次启动自动导入 Room（677 题：数据结构 184、计算机组成原理 187、操作系统 170、计算机网络 136）；题库 `version` 变化时自动重新导入，不动答题记录
 - **参考解析（677 题全覆盖）**：每道题都有一份按题号维护的参考解析（`tools/explanations/YYYY.json`，平均约 100 字，见「题库是怎么来的」）；解析卡在判定后直接显示，支持 `行内代码` 轻量渲染，底部注明「参考解析 · 由 AI 生成，仅供学习参考」；没有解析的题（如以后新增的年份）仍回退为「题库暂未收录本题的文字解析，正确答案是 X」
 - **刷题页（408 统考真题主页面，Dock「刷题」，App 启动默认页）**：总进度（已练 x/677、正确率）、4 个科目卡片（已练/正确率/进度条，点进去开始 / 续做）、错题本与收藏入口、右上角「重置」
-- **底部悬浮 Dock**：居中胶囊（圆角 + 阴影，悬浮在底部导航栏上方约 12dp，左右留白不贴边），两项「刷题」「主页」带图标与选中高亮（`FloatingDock` 放在各页面 Scaffold 的 bottomBar 槽，内容与 Snackbar 自动避让）。「刷题」= 回到 408 统考真题主页面（刷题会话 / 错题本 / 收藏都属于刷题这一侧，Dock 仍选中刷题；点它时先记录续做位置并关闭 AI 面板）；「主页」= 打开主页，目前主页只放后端账号登录入口，以后有需求再补充
+- **底部悬浮 Dock**：居中胶囊（圆角 + 阴影，悬浮在底部导航栏上方约 12dp，左右留白不贴边），两项「刷题」「主页」带图标与选中高亮（`FloatingDock` 放在各页面 Scaffold 的 bottomBar 槽，内容与 Snackbar 自动避让）。「刷题」= 回到 408 统考真题主页面（错题本 / 收藏列表也属于刷题这一侧，Dock 选中刷题；点它时先记录续做位置并关闭 AI 面板）；「主页」= 打开主页，目前主页只放后端账号登录入口，以后有需求再补充。**做题页不显示 Dock**：点开某一科 / 错题重做 / 收藏练习进入刷题会话后，底部只留「确定 / 下一题」操作区，避免做题时误触；点「退出」回到刷题主页面后 Dock 恢复
 - **按科目练习**：从数据库按科目取题，题干上方带「科目 / 年份·题号 / 含图表」标签
 - **题干结构化排版**：程序代码保留换行与 4 空格缩进（按花括号 / 循环自动缩进，等宽字体独立代码块、超长横向滚动）；`I/II/III`、`①②`、`（1）` 等列表每项独占一行；`prev | data | next` 结点结构用行内等宽代码；填空横线统一为 `______`；原卷两栏并排的代码（如 P0/P1 伪代码）拆成先后两个代码块；2013#7 的邻接矩阵排成等宽矩阵块
 - **题目图形**：77 道含图 / 表的题已从原卷裁图（WebP，共约 1.2 MB）随 App 离线打包；图形按原卷位置插在题干段落之间（原表格里的单元格文字已从题干移除，不再重复），白底卡片显示示意图、表格、波形等，点击进入全屏预览（双指缩放 1x–4x + 拖动）
@@ -27,8 +27,9 @@
 - **收藏**：刷题页右上角「☆ 收藏 / ★ 已收藏」随时切换，收藏页可开始练习
 - **重置学习进度**：刷题页右上角「重置」→ 二次确认 → 清空全部答题记录、正确率、错题本和各入口续做位置（收藏保留），底部提示「学习进度已清空」
 - **主页 · 后端账号（调试登录）**：主页目前只放登录：未登录显示「登录」按钮，点开调试登录弹窗（后端地址 / 用户名 / 密码，默认 `10.0.2.2:8080`，可改成 `127.0.0.1:8080` 配合 `adb reverse`），调用 Spring Boot 后端 `POST /api/user/login`（`remote/HttpQuizBackendClient`，`HttpURLConnection` + `org.json`，零新依赖）；成功后 JWT 存进 `SharedPreferences(quiz_backend)` 的 `backend_jwt`（与 AI 的 `quiz_ai` 访问口令完全分开）、主页显示「已登录：昵称」、Logcat 打出 `BackendClient: 登录成功 jwt=...`；失败（401 用户名或密码错误 / 40001 参数错误 / 服务未启动等）在弹窗内显示中文原因；已登录后可「退出登录」（只清 token 与昵称，保留后端地址）
+- **后端（`backend/`，W1）**：Spring Boot 3.5.16 + MyBatis-Plus 3.5.19 + MySQL 8 + jjwt 0.12.7（JDK 17）；实现 `GET /api/ping`、`POST /api/user/register`（BCrypt + 唯一索引兜底 409）、`POST /api/user/login`（JWT，7 天）、`GET /api/user/me`（拦截器鉴权 401/200）；**17 个后端单元测试**全部通过；见 [`backend/README.md`](backend/README.md) 与 [`backend/docs/接口文档.md`](backend/docs/接口文档.md)
 - **数据持久化**：作答记录、错题本、收藏、分类进度、续做位置全部存 Room，杀进程不丢；AI 设置存 SharedPreferences(`quiz_ai`)，后端登录会话存 SharedPreferences(`quiz_backend`)，AI 对话只在内存（退出 App 即清空）
-- 深色 / 浅色主题自适应；**113 个 JVM 单元测试全部通过**：34 个原有 ViewModel 测试 + 14 个「问 AI」ViewModel 测试 + **9 个后端登录 / 底部导航 ViewModel 测试** + 8 个题干解析 + 8 个 SSE 解析 + 5 个提示词构造 + 14 个 AI HTTP 客户端（用本机临时 HTTP 服务跑真实请求）+ **12 个后端登录 HTTP 客户端测试**（真实请求、401/40001/500 文案映射、连接失败、地址规整）+ 6 个 Markdown 渲染 + **3 个题库资产质量测试**（677 题全部带参考解析且长度合理、题号唯一 / 答案与选项合法、解析无未渲染标记）
+- 深色 / 浅色主题自适应；**113 个 JVM 单元测试全部通过**（后端 `backend/` 另有 17 个 JUnit 测试）：34 个原有 ViewModel 测试 + 14 个「问 AI」ViewModel 测试 + **9 个后端登录 / 底部导航 ViewModel 测试** + 8 个题干解析 + 8 个 SSE 解析 + 5 个提示词构造 + 14 个 AI HTTP 客户端（用本机临时 HTTP 服务跑真实请求）+ **12 个后端登录 HTTP 客户端测试**（真实请求、401/40001/500 文案映射、连接失败、地址规整）+ 6 个 Markdown 渲染 + **3 个题库资产质量测试**（677 题全部带参考解析且长度合理、题号唯一 / 答案与选项合法、解析无未渲染标记）
 
 ## 截图（Android 17 / API 37 模拟器实测，真实题库数据）
 
@@ -68,9 +69,9 @@
 |---|---|
 | ![刷题页 Dock](docs/screenshots/27_practice_dock.png) | ![后端登录弹窗](docs/screenshots/28_backend_login_dialog.png) |
 
-| 主页：已登录（昵称 + 后端地址） | 刷题会话页 Dock（刷题选中） |
+| 主页：已登录（昵称 + 后端地址） | 做题页（不显示底部 Dock，只留操作按钮） |
 |---|---|
-| ![已登录](docs/screenshots/29_home_logged_in.png) | ![刷题页 Dock](docs/screenshots/30_quiz_dock.png) |
+| ![已登录](docs/screenshots/29_home_logged_in.png) | ![做题页](docs/screenshots/30_quiz_session.png) |
 
 > 以上 AI 截图是用**模拟模式**的后端代理实测的（本机没有火山方舟 Key），链路是 App → 后端代理 → SSE 流式 → 界面；配置 `ARK_API_KEY` 后无需改 App 即可切到真实豆包模型。
 
@@ -107,6 +108,44 @@ MOCK=0 ARK_API_KEY=你的方舟Key ARK_MODEL=doubao-seed-1-6-250615 node server.
   `adb reverse tcp:8787 tcp:8787`，然后在 App 的 AI 设置里把后端地址改成 `http://127.0.0.1:8787`（本次截图实测就是用这种方式连上本机模拟后端的）
 - 真实模型的选择：`ARK_MODEL` 填方舟控制台里的模型名（如 `doubao-seed-1-6-250615`）或推理接入点 ID（`ep-xxxxxxxx`）；App 设置里的「模型」留空即用服务端默认，填了就覆盖服务端默认（`Mock` 模式忽略模型）
 - 已知限制：AI 看不到题目配图（无法把裁图发给纯文本模型，含图题已在 prompt 里提醒模型）；对话不落库（退出 App 即清空）；暂不支持联网搜索、流式 Markdown 表格渲染
+
+## 后端（`backend/`，W1）
+
+> W1（2027-01-04 ~ 01-10）在分支 `feat/spring-backend` 上完成账号模块，已 `--no-ff` 合并回 `main`。详细启动 / 配置 / 排错见 [`backend/README.md`](backend/README.md)，接口字段与错误码见 [`backend/docs/接口文档.md`](backend/docs/接口文档.md)。
+
+```
+Android App ──(登录 / 后续同步)──▶ backend/  Spring Boot 3.5.16 :8080 ──JDBC──▶ MySQL 8（quizapp）
+Android App ──(问 AI 流式对话)────▶ server/   Node 18+ 零依赖 :8787 ───────▶ 火山方舟（豆包）
+```
+
+- **与 `server/` 的分工**：`server/` 只做 AI 代理（不存用户数据）；`backend/` 做账号与业务数据。两者端口不同、存储不同，互不影响
+- **接口（W1 已实现）**：
+  | 方法 | 路径 | 鉴权 | 说明 |
+  |---|---|---|---|
+  | GET | `/api/ping` | 否 | 健康检查，返回 `"pong"` |
+  | POST | `/api/user/register` | 否 | 注册，返回 `{id}`；重名 409 |
+  | POST | `/api/user/login` | 否 | 登录，返回 `{token, nickname}` |
+  | GET | `/api/user/me` | 是 | 当前用户 `{id, username, nickname}` |
+- **统一返回**：`{code, msg, data}`，HTTP 状态码与业务码一致（`0` / `40001` 参数错误 / `401` 未登录或认证失败 / `409` 冲突 / `500` 服务异常）；鉴权头 `Authorization: Bearer <token>`（HS256，`sub` 为用户 id，7 天有效）
+- **数据库**：`backend/sql/init.sql` 建库 `quizapp` 与 `t_user`（含唯一索引 `uk_username`）、`t_progress`、`t_favorite`（同步用表已建好，W2 接入）。App 的 677 题题库仍随 APK 打包，不上后端
+- **密码与安全**：BCrypt 哈希存储（只引入 `spring-security-crypto`，未引 Spring Security 全家桶）；数据库密码 `DB_PASSWORD`、JWT 密钥 `JWT_SECRET`（≥32 字节）都只从环境变量读，仓库里没有真实密钥
+- **启动**：
+
+```bash
+# 1) 启动 MySQL（本机便携版；重启电脑后需手动运行一次）
+D://MySQL//start-mysql.bat
+
+# 2) 首次建库建表（可重复执行）
+mysql -h127.0.0.1 -P3306 -uroot -p --default-character-set=utf8mb4 < backend/sql/init.sql
+
+# 3) 启动后端（JAVA_HOME 指向 JDK 17；DB_PASSWORD / JWT_SECRET 为环境变量）
+cd backend
+./mvnw -B test                 # 17 个后端单测
+./mvnw -B spring-boot:run      # 8080 端口
+```
+
+- **App 联调**：主页登录弹窗默认地址 `http://10.0.2.2:8080`；若模拟器访问不通，执行 `adb reverse tcp:8080 tcp:8080` 并把地址改成 `http://127.0.0.1:8080`
+- **后端测试**：`RTest` 3 + `JwtServiceTest` 6 + `UserServiceTest` 8 = **17 个全部通过**；接口实测见 `docs/demo/w1-api-flow.txt`，演示视频见 `docs/demo/w1-backend-demo.mp4`
 
 ## 题库是怎么来的
 
@@ -176,7 +215,8 @@ python tools/extract_figures.py --sheet ../figure_review   # 输出 77 张 webp 
 | compileSdk / targetSdk / minSdk | 37 / 37 / 26 | 本机 SDK 已装 `android-37.0`、`build-tools 36.0.0` |
 | JDK | Android Studio 自带 JBR 25 | `D:\Android\Android studio\jbr` |
 | 网络层 | `HttpURLConnection` + `org.json` | 不引入 OkHttp / Retrofit / 序列化库；`org.json` 仅用于 JVM 单测补真实实现（`testImplementation`） |
-| 后端代理 | Node.js 18+（本机 22） | `server/server.mjs` 零依赖，只用内置 `http` 与 `fetch` |
+| 后端代理（AI） | Node.js 18+（本机 22） | `server/server.mjs` 零依赖，只用内置 `http` 与 `fetch` |
+| 后端（账号 / 同步） | Spring Boot 3.5.16 + JDK 17 | `backend/`；MyBatis-Plus 3.5.19、MySQL 8.0.43、jjwt 0.12.7、BCrypt（`spring-security-crypto`）、Maven Wrapper 3.10.2 |
 
 > 注：Compose BOM 2026.12.00（UI 1.13.x）要求 compileSdk 37.1+，本机只有 37.0，故暂用 2026.09.00。
 
@@ -186,7 +226,8 @@ python tools/extract_figures.py --sheet ../figure_review   # 输出 77 张 webp 
 2. 选模拟器或真机，点击 Run。首次启动会把 677 道题（含参考解析）导入 Room（约 1 秒，仅第一次）；之后题库 `version` 变了会自动重导题目表，不丢进度。
    - 不想自己编译：直接到 [Releases](https://github.com/lyh1822213520-boop/QuizAPP/releases/latest) 下载 `QuizApp-v1.0.0.apk` 安装（release 构建，目前使用 debug 签名，仅供个人学习安装体验）
 3. 要用「问 AI」：先在本机启动后端代理（见上文「启动 AI 后端」，没 Key 也能用模拟模式），再在 App 的「问 AI → 设置」里确认后端地址并「测试连接」→ 保存。
-4. 命令行验证（本机已验证通过：**113 个单测全过，生成 debug 与 release APK**）：
+4. 要用「主页 → 后端登录」：先启动 MySQL 与 `backend/`（见上文「后端（backend/，W1）」），再在主页登录弹窗填账号密码（模拟器若 `10.0.2.2:8080` 不通，改用 `adb reverse tcp:8080 tcp:8080` + `http://127.0.0.1:8080`）。
+5. 命令行验证（本机已验证通过：**113 个单测全过，生成 debug 与 release APK**）：
 
 ```bash
 export JAVA_HOME="D:/Android/Android studio/jbr"
@@ -210,12 +251,25 @@ QuizApp/
 ├── server/
 │   ├── server.mjs                   # 零依赖 AI 代理：/api/chat SSE 转发火山方舟、/health、模拟模式、访问口令
 │   └── README.md                    # 环境变量、接口、公网部署（Nginx 关缓冲 / systemd）、curl 验证
+├── backend/                         # Spring Boot 后端（W1：账号 + JWT；W2/W3 同步与统计）
+│   ├── README.md                    # 架构分工、技术栈、目录、快速开始、配置、测试、排错、W1 交付对照
+│   ├── pom.xml / mvnw / .mvn/       # Maven 工程与 Wrapper（Maven 3.10.2）
+│   ├── docs/01-现状盘点.md           # App 现状、Room 字段对照、与手册差异
+│   ├── docs/接口文档.md              # 统一返回体、错误码、4 个已实现接口、W2/W3 契约草案
+│   ├── sql/init.sql                 # 建库 quizapp + t_user / t_progress / t_favorite
+│   └── src/main/java/com/quizapp/backend/
+│       ├── common/                  # R、ErrorCode、BizException、GlobalExceptionHandler、JwtService
+│       ├── config/                  # PasswordConfig、JwtAuthInterceptor、WebMvcConfig
+│       ├── controller/              # PingController、UserController
+│       ├── dto/ entity/ mapper/     # 请求 / 响应 DTO、User 实体、UserMapper
+│       └── service/UserService.java # 注册、登录、当前用户
 ├── app/src/main/assets/
 │   ├── questions.json               # 677 道题（version 3，题干为轻量排版文本，含参考解析）
 │   └── figures/                     # 77 张图形 WebP + index.json
 ├── CHANGELOG.md                     # 版本变更记录（v1.0.0）
 ├── docs/
 │   ├── screenshots/                 # 01–30 实测截图
+│   ├── demo/                        # W1 演示：接口实测记录 w1-api-flow.txt、演示录屏 w1-backend-demo.mp4
 │   └── import-design.md             # 「自行导入题目与解析」入口设计方案（落地前评审稿）
 ├── app/src/main/java/com/example/quizapp/
 │   ├── QuizApplication.kt           # Application：手动依赖容器（DB + Repository + AI 设置存储 / 客户端 + 后端会话存储 / 客户端）
@@ -239,11 +293,11 @@ QuizApp/
 │       ├── AppViewModel.kt          # 导入题库、页面导航（刷题页 / 主页 / 刷题会话 / 列表）、刷题会话、续做位置、重置、问 AI、后端调试登录状态、Dock 切换（goPractice / goHome）
 │       ├── BackendUiState.kt        # 后端账号（调试）状态：会话 / 上次地址 / 登录中 / 错误 / 成功提示
 │       ├── QuizAppRoot.kt           # 根组件：按 Screen 切换页面（默认刷题页），返回键 / 退出 / 返回回刷题页，接好 AI 回调、后端登录回调与 Dock 切换
-│       ├── components/FloatingDock.kt # 底部悬浮 Dock（DockTab.Quiz / DockTab.Home，胶囊 + 图标 + 选中动画）
+│       ├── components/FloatingDock.kt # 底部悬浮 Dock（DockTab.Quiz / DockTab.Home，胶囊 + 图标 + 选中动画；做题页不显示）
 │       ├── practice/PracticeScreen.kt # 刷题页（408 统考真题主页面）：总进度 + 科目进度 + 专项入口 + 重置 + Dock（选中刷题）
 │       ├── home/HomeScreen.kt       # 主页：目前只放后端账号登录（账号卡片 + 登录弹窗 + Dock 选中主页）
 │       ├── list/QuestionListScreen.kt  # 错题本 / 收藏列表（stemPreview 一行摘要 + Dock）
-│       ├── quiz/                    # QuizUiState + QuizScreen（Pager 刷题页 + 题目抽屉 + 图形显示/缩放 + 问 AI 入口）
+│       ├── quiz/                    # QuizUiState + QuizScreen（Pager 做题页 + 题目抽屉 + 图形显示/缩放 + 问 AI 入口；无底部 Dock）
 │       │   └── StemText.kt          # 题干轻量排版解析：段落 / 代码块 / 图形占位 / 行内代码 / 列表摘要
 │       ├── ai/                      # AiUiState + AiChatSheet（对话面板、设置弹窗、错误卡片）+ AiMarkdown（轻量 Markdown）
 │       └── theme/                   # 色板、答对/答错语义色、字体
@@ -303,7 +357,9 @@ QuizApp/
 
 ## 下一步（按路线图）
 
-- **自行导入题目与解析（下一步，方案见 [docs/import-design.md](docs/import-design.md)）**：首页「导入题目与解析」入口 → 选文件 / 粘贴文本 → 校验预览 → 导入 → 立即生效；建议分三步：**M4.1 解析覆盖**（一张 `explanation_overrides` 表 + 解析器 + 导入页，把内置题的参考解析替换成自己的版本、可逐条恢复默认）→ **M4.2 自定义题库**（独立表 + 首页「我的题库」入口，沿用错题本 / 收藏 / 续做）→ **M4.3 表格与图片**（粘贴 / CSV 格式、zip 带图）
+- **W1 已完成**：Spring Boot 后端（`backend/`）账号模块 + App 主页后端登录 + 底部 Dock（刷题 / 主页）+ 做题页隐藏 Dock
+- **W2 建议（按 W1 手册）**：进度与收藏同步（`POST /api/sync/upload`、`GET /api/sync/download`，表已建好；需在 App 端补 `updatedAt` 与取消收藏 / 重置的删除墓碑语义）+ 完整注册 / 登录界面；W3：服务端统计汇总与缓存
+- **自行导入题目与解析（方案见 [docs/import-design.md](docs/import-design.md)）**：首页「导入题目与解析」入口 → 选文件 / 粘贴文本 → 校验预览 → 导入 → 立即生效；建议分三步：**M4.1 解析覆盖**（一张 `explanation_overrides` 表 + 解析器 + 导入页，把内置题的参考解析替换成自己的版本、可逐条恢复默认）→ **M4.2 自定义题库**（独立表 + 首页「我的题库」入口，沿用错题本 / 收藏 / 续做）→ **M4.3 表格与图片**（粘贴 / CSV 格式、zip 带图）
 - **其他功能**：按年份 / 随机组卷练习；模拟考试计时与交卷；间隔重复复习（按遗忘曲线安排错题）；AI 对话持久化（Room 新表 + 迁移）、多轮总结 / 追问书签
 - **AI 方向增强**：把「问 AI」扩展到错题本 / 收藏列表整页；支持联网搜索或知识库；多模型切换（不同后端 / 模型配置）；把题目配图上传给支持视觉的模型；BYOK 模式（用户自己的 Key 经代理转发、不落盘）
 - **其他**：选项里若有代码 / 分条内容套用同样的轻量排版解析；深色主题下截一张 AI 面板的图补充文档；用 GitHub Actions 跑单测并发布 APK
