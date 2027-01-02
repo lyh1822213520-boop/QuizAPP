@@ -34,6 +34,8 @@ class AppViewModelAiTest {
     private lateinit var repository: FakeQuizRepository
     private lateinit var aiClient: FakeQuizAiClient
     private lateinit var settingsStore: InMemoryAiSettingsStore
+    private lateinit var backendClient: FakeQuizBackendClient
+    private lateinit var backendSessionStore: InMemoryBackendSessionStore
 
     private val q1 = Question(
         id = 202501L,
@@ -62,6 +64,8 @@ class AppViewModelAiTest {
         repository.seed(q1, q2)
         aiClient = FakeQuizAiClient()
         settingsStore = InMemoryAiSettingsStore()
+        backendClient = FakeQuizBackendClient()
+        backendSessionStore = InMemoryBackendSessionStore()
     }
 
     @After
@@ -69,7 +73,7 @@ class AppViewModelAiTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(): AppViewModel = AppViewModel(repository, aiClient, settingsStore)
+    private fun createViewModel(): AppViewModel = AppViewModel(repository, aiClient, settingsStore, backendClient, backendSessionStore)
 
     private fun TestScope.enterQuiz(viewModel: AppViewModel) {
         viewModel.openSubject(Subjects.DATA_STRUCTURE)

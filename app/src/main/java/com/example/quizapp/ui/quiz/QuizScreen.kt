@@ -117,6 +117,7 @@ fun QuizScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        // 做题页不显示底部 Dock：底部只留「确定 / 下一题」操作区，避免误触和遮挡
         topBar = {
             TopAppBar(
                 title = {
@@ -1039,7 +1040,7 @@ private fun ResultContent(
                 .height(50.dp),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text(text = "返回首页", style = MaterialTheme.typography.titleMedium)
+            Text(text = "返回刷题", style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(24.dp))
     }

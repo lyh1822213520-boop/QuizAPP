@@ -29,6 +29,8 @@ class AppViewModelTest {
     private lateinit var repository: FakeQuizRepository
     private lateinit var aiClient: FakeQuizAiClient
     private lateinit var aiSettingsStore: InMemoryAiSettingsStore
+    private lateinit var backendClient: FakeQuizBackendClient
+    private lateinit var backendSessionStore: InMemoryBackendSessionStore
 
     private val dsQ1 = question(202501L, 2025, 1, Subjects.DATA_STRUCTURE, answer = 1)
     private val dsQ2 = question(201002L, 2010, 2, Subjects.DATA_STRUCTURE, answer = 0)
@@ -44,6 +46,8 @@ class AppViewModelTest {
         repository.seed(dsQ1, dsQ2, cnQ35)
         aiClient = FakeQuizAiClient()
         aiSettingsStore = InMemoryAiSettingsStore()
+        backendClient = FakeQuizBackendClient()
+        backendSessionStore = InMemoryBackendSessionStore()
     }
 
     @After
@@ -61,7 +65,7 @@ class AppViewModelTest {
         answerIndex = answer,
     )
 
-    private fun TestScope.createViewModel(): AppViewModel = AppViewModel(repository, aiClient, aiSettingsStore)
+    private fun TestScope.createViewModel(): AppViewModel = AppViewModel(repository, aiClient, aiSettingsStore, backendClient, backendSessionStore)
 
     /** 选中并点确定：完成一道题的完整作答 */
     private fun TestScope.answer(viewModel: AppViewModel, optionIndex: Int) {
@@ -129,14 +133,14 @@ class AppViewModelTest {
     }
 
     @Test
-    fun openSubject_withNoQuestions_staysOnHome() = runTest(dispatcher) {
+    fun openSubject_withNoQuestions_staysOnPractice() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         viewModel.openSubject(Subjects.OPERATING_SYSTEM)
         advanceUntilIdle()
 
-        assertEquals(Screen.Home, viewModel.screen.value)
+        assertEquals(Screen.Practice, viewModel.screen.value)
         assertNull(viewModel.session.value)
     }
 
@@ -662,7 +666,7 @@ class AppViewModelTest {
         viewModel.startWrongPractice()
         advanceUntilIdle()
 
-        assertEquals(Screen.Home, viewModel.screen.value)
+        assertEquals(Screen.Practice, viewModel.screen.value)
         assertNull(viewModel.session.value)
     }
 
@@ -885,10 +889,11 @@ class AppViewModelTest {
     // ---------- 导航 ----------
 
     @Test
-    fun navigation_betweenHomeListsAndQuiz() = runTest(dispatcher) {
+    fun navigation_betweenPracticeListsQuizAndHomeTab() = runTest(dispatcher) {
         val viewModel = createViewModel()
         advanceUntilIdle()
-        assertEquals(Screen.Home, viewModel.screen.value)
+        // App 启动默认停在「刷题」页（408 统考真题主页面），主页（登录）是另一个 Dock Tab
+        assertEquals(Screen.Practice, viewModel.screen.value)
 
         viewModel.openWrongBook()
         assertEquals(Screen.WrongBook, viewModel.screen.value)
@@ -901,6 +906,9 @@ class AppViewModelTest {
         assertEquals(cnKey, "subject:${Subjects.COMPUTER_NETWORK}")
         assertEquals(cnQ35.id, viewModel.session.value?.currentQuestion?.id)
 
+        // Dock「刷题」回到刷题页；Dock「主页」切到主页（目前只放登录）
+        viewModel.goPractice()
+        assertEquals(Screen.Practice, viewModel.screen.value)
         viewModel.goHome()
         assertEquals(Screen.Home, viewModel.screen.value)
     }

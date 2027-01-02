@@ -14,6 +14,10 @@ import com.example.quizapp.ai.QuizAiClient
 import com.example.quizapp.data.QuizRepository
 import com.example.quizapp.model.Question
 import com.example.quizapp.model.SubjectProgress
+import com.example.quizapp.remote.BackendSession
+import com.example.quizapp.remote.BackendSessionStore
+import com.example.quizapp.remote.QuizBackendClient
+import com.example.quizapp.remote.normalizeBackendBaseUrl
 import com.example.quizapp.ui.ai.AiChatUiState
 import com.example.quizapp.ui.ai.AiConnectionState
 import com.example.quizapp.ui.quiz.QuestionAnswer
@@ -29,9 +33,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 页面路由。两层结构：首页 ↔ 刷题 / 错题本 / 收藏 */
+/**
+ * 页面路由。
+ * - 底部 Dock 两个主 Tab：[Practice]（刷题页：408 统考真题主页面）与 [Home]（主页：目前只放后端登录）
+ * - [Quiz]（刷题会话）、[WrongBook]、[Favorites] 属于「刷题」这一侧的子页面
+ */
 sealed interface Screen {
     data object Home : Screen
+    data object Practice : Screen
     data object Quiz : Screen
     data object WrongBook : Screen
     data object Favorites : Screen
@@ -59,14 +68,17 @@ data class HomeUiState(
  * - 每个练习入口记住上次停在哪道题，下次点开自动续做；练完一轮或点「重置」后从头开始
  * - 「问 AI」：为当前题维护一段流式对话（题干 / 选项 / 答案 / 作答情况拼进 system prompt），
  *   对话与设置都只存在内存 / SharedPreferences，不发任何 API Key
+ * - 后端账号（调试）：登录 backend/ 的 /api/user/login 拿 JWT，存进 SharedPreferences(quiz_backend)
  */
 class AppViewModel(
     private val repository: QuizRepository,
     private val aiClient: QuizAiClient,
     private val aiSettingsStore: AiSettingsStore,
+    private val backendClient: QuizBackendClient,
+    private val backendSessionStore: BackendSessionStore,
 ) : ViewModel() {
 
-    private val _screen = MutableStateFlow<Screen>(Screen.Home)
+    private val _screen = MutableStateFlow<Screen>(Screen.Practice)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     private val _home = MutableStateFlow(HomeUiState())
@@ -77,6 +89,18 @@ class AppViewModel(
 
     private val _sessionTitle = MutableStateFlow("")
     val sessionTitle: StateFlow<String> = _sessionTitle.asStateFlow()
+
+    // ---------- 后端账号（调试登录） ----------
+
+    private val _backend = MutableStateFlow(
+        BackendUiState(
+            session = backendSessionStore.load(),
+            baseUrl = backendSessionStore.loadBaseUrl(),
+        ),
+    )
+
+    /** 首页「后端账号（调试）」状态：当前会话 / 上次后端地址 / 登录中 / 错误 / 成功提示 */
+    val backend: StateFlow<BackendUiState> = _backend.asStateFlow()
 
     val favoriteIds: StateFlow<Set<Long>> = repository.observeFavoriteIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -175,11 +199,20 @@ class AppViewModel(
         _screen.value = Screen.Favorites
     }
 
-    fun goHome() {
+    /**
+     * 底部 Dock 的「刷题」：回到刷题页（408 统考真题主页面）。
+     * 在刷题会话里点会先记录续做位置、关闭 AI 面板；错题本 / 收藏页点会回到刷题页。
+     */
+    fun goPractice() = leaveQuiz(Screen.Practice)
+
+    /** 底部 Dock 的「主页」（目前只放后端登录）；同样会先记录续做位置并关闭 AI 面板 */
+    fun goHome() = leaveQuiz(Screen.Home)
+
+    private fun leaveQuiz(target: Screen) {
         persistCurrentPosition()
         closeAiChatInternal()
         _aiConnection.value = AiConnectionState.Idle
-        _screen.value = Screen.Home
+        _screen.value = target
     }
 
     private fun startSession(key: String, title: String, loader: suspend () -> List<Question>) {
@@ -542,6 +575,75 @@ class AppViewModel(
         accessToken = settings.accessToken.trim(),
     )
 
+    // ---------- 后端账号（调试登录） ----------
+
+    /**
+     * 调用后端 `POST /api/user/login` 登录（W1 调试入口）。
+     * 成功：JWT 与昵称写进 SharedPreferences（quiz_backend），首页显示「已登录」；
+     * 失败：原因写进 [BackendUiState.error]，留在登录弹窗里展示。
+     */
+    fun loginBackend(baseUrl: String, username: String, password: String) {
+        if (_backend.value.loggingIn) return
+        val normalizedBase = normalizeBackendBaseUrl(baseUrl)
+        val trimmedUser = username.trim()
+        val invalid = when {
+            normalizedBase == null -> "请填写后端地址"
+            trimmedUser.isEmpty() -> "请输入用户名"
+            password.isEmpty() -> "请输入密码"
+            else -> null
+        }
+        if (invalid != null || normalizedBase == null) {
+            _backend.update { it.copy(error = invalid ?: "请填写后端地址", message = null) }
+            return
+        }
+        _backend.update {
+            it.copy(baseUrl = normalizedBase, loggingIn = true, error = null, message = null)
+        }
+        viewModelScope.launch {
+            try {
+                val result = backendClient.login(normalizedBase, trimmedUser, password)
+                val session = BackendSession(
+                    token = result.token,
+                    nickname = result.nickname,
+                    baseUrl = normalizedBase,
+                )
+                backendSessionStore.save(session)
+                _backend.value = _backend.value.copy(
+                    session = session,
+                    baseUrl = normalizedBase,
+                    loggingIn = false,
+                    error = null,
+                    message = "登录成功" + (result.nickname?.let { "：$it" } ?: ""),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _backend.update {
+                    it.copy(
+                        loggingIn = false,
+                        error = e.message?.ifBlank { null } ?: "登录失败，请稍后重试",
+                    )
+                }
+            }
+        }
+    }
+
+    /** 退出后端账号：清 token 与昵称（保留后端地址），不影响学习进度与 AI 设置 */
+    fun logoutBackend() {
+        backendSessionStore.clear()
+        _backend.update { it.copy(session = null, error = null, message = null) }
+    }
+
+    /** 关闭登录弹窗时清掉旧的错误提示 */
+    fun clearBackendError() {
+        if (_backend.value.error != null) _backend.update { it.copy(error = null) }
+    }
+
+    /** 登录成功提示展示完后清空，避免返回首页时重复弹 Snackbar */
+    fun consumeBackendMessage() {
+        if (_backend.value.message != null) _backend.update { it.copy(message = null) }
+    }
+
     // ---------- 续做位置 ----------
 
     /** 退出刷题页时，把当前题目记为该入口的续做位置 */
@@ -573,8 +675,12 @@ class AppViewModel(
             repository: QuizRepository,
             aiClient: QuizAiClient,
             aiSettingsStore: AiSettingsStore,
+            backendClient: QuizBackendClient,
+            backendSessionStore: BackendSessionStore,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AppViewModel(repository, aiClient, aiSettingsStore) }
+            initializer {
+                AppViewModel(repository, aiClient, aiSettingsStore, backendClient, backendSessionStore)
+            }
         }
     }
 }

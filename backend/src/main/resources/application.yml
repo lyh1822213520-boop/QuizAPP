@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: quiz-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # serverTimezone 必须带，否则 MySQL 8 驱动可能报时区错误；allowPublicKeyRetrieval 配合 caching_sha2_password
+    url: "jdbc:mysql://localhost:3306/quizapp?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+    username: root
+    # 真实密码不写进仓库：本地用环境变量 DB_PASSWORD（D0 已设为用户级环境变量），
+    # 或在已 gitignore 的 application-local.yml 里覆盖；不配时为空字符串
+    password: ${DB_PASSWORD:}
+  jackson:
+    time-zone: Asia/Shanghai
+    default-property-inclusion: always
+
+mybatis-plus:
+  configuration:
+    # 下划线列名 → 驼峰属性（answered_count → answeredCount），D3 验证实体映射要用
+    map-underscore-to-camel-case: true
+    # 控制台打印 SQL 与参数，便于开发期排查；上线可去掉
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+logging:
+  level:
+    root: info
+    com.quizapp.backend: debug
+
+app:
+  jwt:
+    # HS256 签名密钥，至少 32 字节；必须通过环境变量 JWT_SECRET 注入，不要写进仓库
+    # （D0 已设置用户级环境变量 JWT_SECRET；没配时启动会直接报错并提示）
+    secret: ${JWT_SECRET:}
+    # token 有效期（小时）：默认 168 = 7 天；W1 不做 refresh token，过期重新登录
+    expire-hours: 168

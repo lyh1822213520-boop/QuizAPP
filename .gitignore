@@ -18,3 +18,9 @@ server/node_modules/
 *.log
 # 编辑器 / 预览缓存
 *.miora
+
+# Spring Boot 后端（backend/，8080）：构建产物、IDE 文件与本地敏感配置
+backend/target/
+backend/.idea/
+*.iml
+backend/src/main/resources/application-local.yml
