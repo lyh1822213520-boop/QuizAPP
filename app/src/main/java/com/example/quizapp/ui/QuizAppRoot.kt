@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.quizapp.QuizApplication
 import com.example.quizapp.ui.ai.AiCallbacks
 import com.example.quizapp.ui.ai.AiUiState
+import com.example.quizapp.ui.components.DockTab
 import com.example.quizapp.ui.home.HomeScreen
 import com.example.quizapp.ui.list.QuestionListScreen
 import com.example.quizapp.ui.quiz.QuizScreen
@@ -17,12 +18,19 @@ import com.example.quizapp.ui.quiz.QuizScreen
 /**
  * 应用根组件：根据 [Screen] 切换首页 / 刷题页 / 错题本 / 收藏。
  * ViewModel 由 Application 里的依赖容器手工创建，不依赖 Hilt。
+ * 底部悬浮 Dock 的「主页 / 刷题」切换也在这里接到 ViewModel。
  */
 @Composable
 fun QuizAppRoot() {
     val app = LocalContext.current.applicationContext as QuizApplication
     val viewModel: AppViewModel = viewModel(
-        factory = AppViewModel.factory(app.repository, app.aiClient, app.aiSettingsStore),
+        factory = AppViewModel.factory(
+            app.repository,
+            app.aiClient,
+            app.aiSettingsStore,
+            app.backendClient,
+            app.backendSessionStore,
+        ),
     )
 
     val screen by viewModel.screen.collectAsStateWithLifecycle()
@@ -35,6 +43,7 @@ fun QuizAppRoot() {
     val aiChat by viewModel.aiChat.collectAsStateWithLifecycle()
     val aiSettings by viewModel.aiSettings.collectAsStateWithLifecycle()
     val aiConnection by viewModel.aiConnection.collectAsStateWithLifecycle()
+    val backend by viewModel.backend.collectAsStateWithLifecycle()
     val aiState = AiUiState(chat = aiChat, settings = aiSettings, connection = aiConnection)
     val aiCallbacks = remember(viewModel) {
         AiCallbacks(
@@ -49,6 +58,14 @@ fun QuizAppRoot() {
             onResetConnection = viewModel::resetAiConnection,
         )
     }
+    val onSelectDockTab: (DockTab) -> Unit = remember(viewModel) {
+        { tab ->
+            when (tab) {
+                DockTab.Home -> viewModel.goHome()
+                DockTab.Quiz -> viewModel.openQuickPractice()
+            }
+        }
+    }
 
     // 系统返回键：子页面一律回到首页
     BackHandler(enabled = screen != Screen.Home) { viewModel.goHome() }
@@ -61,6 +78,12 @@ fun QuizAppRoot() {
             onOpenFavorites = viewModel::openFavorites,
             onResetProgress = viewModel::resetProgress,
             onRetry = viewModel::retryLoading,
+            backend = backend,
+            onBackendLogin = viewModel::loginBackend,
+            onBackendLogout = viewModel::logoutBackend,
+            onBackendMessageShown = viewModel::consumeBackendMessage,
+            onClearBackendError = viewModel::clearBackendError,
+            onSelectTab = onSelectDockTab,
         )
 
         Screen.Quiz -> {
@@ -80,6 +103,7 @@ fun QuizAppRoot() {
                     onRedoQuestion = viewModel::redoCurrentQuestion,
                     ai = aiState,
                     aiCallbacks = aiCallbacks,
+                    onSelectTab = onSelectDockTab,
                 )
             }
         }
@@ -93,6 +117,7 @@ fun QuizAppRoot() {
             onStart = viewModel::startWrongPractice,
             onToggleFavorite = viewModel::toggleFavorite,
             onBack = viewModel::goHome,
+            onSelectTab = onSelectDockTab,
         )
 
         Screen.Favorites -> QuestionListScreen(
@@ -104,6 +129,7 @@ fun QuizAppRoot() {
             onStart = viewModel::startFavoritePractice,
             onToggleFavorite = viewModel::toggleFavorite,
             onBack = viewModel::goHome,
+            onSelectTab = onSelectDockTab,
         )
     }
 }

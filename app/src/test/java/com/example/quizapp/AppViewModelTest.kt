@@ -29,6 +29,8 @@ class AppViewModelTest {
     private lateinit var repository: FakeQuizRepository
     private lateinit var aiClient: FakeQuizAiClient
     private lateinit var aiSettingsStore: InMemoryAiSettingsStore
+    private lateinit var backendClient: FakeQuizBackendClient
+    private lateinit var backendSessionStore: InMemoryBackendSessionStore
 
     private val dsQ1 = question(202501L, 2025, 1, Subjects.DATA_STRUCTURE, answer = 1)
     private val dsQ2 = question(201002L, 2010, 2, Subjects.DATA_STRUCTURE, answer = 0)
@@ -44,6 +46,8 @@ class AppViewModelTest {
         repository.seed(dsQ1, dsQ2, cnQ35)
         aiClient = FakeQuizAiClient()
         aiSettingsStore = InMemoryAiSettingsStore()
+        backendClient = FakeQuizBackendClient()
+        backendSessionStore = InMemoryBackendSessionStore()
     }
 
     @After
@@ -61,7 +65,7 @@ class AppViewModelTest {
         answerIndex = answer,
     )
 
-    private fun TestScope.createViewModel(): AppViewModel = AppViewModel(repository, aiClient, aiSettingsStore)
+    private fun TestScope.createViewModel(): AppViewModel = AppViewModel(repository, aiClient, aiSettingsStore, backendClient, backendSessionStore)
 
     /** 选中并点确定：完成一道题的完整作答 */
     private fun TestScope.answer(viewModel: AppViewModel, optionIndex: Int) {

@@ -14,6 +14,11 @@ import com.example.quizapp.ai.QuizAiClient
 import com.example.quizapp.data.QuizRepository
 import com.example.quizapp.model.Question
 import com.example.quizapp.model.SubjectProgress
+import com.example.quizapp.model.Subjects
+import com.example.quizapp.remote.BackendSession
+import com.example.quizapp.remote.BackendSessionStore
+import com.example.quizapp.remote.QuizBackendClient
+import com.example.quizapp.remote.normalizeBackendBaseUrl
 import com.example.quizapp.ui.ai.AiChatUiState
 import com.example.quizapp.ui.ai.AiConnectionState
 import com.example.quizapp.ui.quiz.QuestionAnswer
@@ -59,11 +64,14 @@ data class HomeUiState(
  * - 每个练习入口记住上次停在哪道题，下次点开自动续做；练完一轮或点「重置」后从头开始
  * - 「问 AI」：为当前题维护一段流式对话（题干 / 选项 / 答案 / 作答情况拼进 system prompt），
  *   对话与设置都只存在内存 / SharedPreferences，不发任何 API Key
+ * - 后端账号（调试）：登录 backend/ 的 /api/user/login 拿 JWT，存进 SharedPreferences(quiz_backend)
  */
 class AppViewModel(
     private val repository: QuizRepository,
     private val aiClient: QuizAiClient,
     private val aiSettingsStore: AiSettingsStore,
+    private val backendClient: QuizBackendClient,
+    private val backendSessionStore: BackendSessionStore,
 ) : ViewModel() {
 
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
@@ -77,6 +85,18 @@ class AppViewModel(
 
     private val _sessionTitle = MutableStateFlow("")
     val sessionTitle: StateFlow<String> = _sessionTitle.asStateFlow()
+
+    // ---------- 后端账号（调试登录） ----------
+
+    private val _backend = MutableStateFlow(
+        BackendUiState(
+            session = backendSessionStore.load(),
+            baseUrl = backendSessionStore.loadBaseUrl(),
+        ),
+    )
+
+    /** 首页「后端账号（调试）」状态：当前会话 / 上次后端地址 / 登录中 / 错误 / 成功提示 */
+    val backend: StateFlow<BackendUiState> = _backend.asStateFlow()
 
     val favoriteIds: StateFlow<Set<Long>> = repository.observeFavoriteIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
@@ -113,6 +133,9 @@ class AppViewModel(
 
     /** 当前刷题会话对应的入口 key（科目 / 错题重做 / 收藏练习） */
     private var sessionKey: String = ""
+
+    /** 最近一次练习的科目：底部 Dock 的「刷题」点进来时直接进入它（默认数据结构） */
+    private var lastSubject: String = Subjects.ALL.first()
 
     /** 最近一次位置写入任务：开始新会话或重置前先等它落库，避免读到旧位置 */
     private var positionJob: Job? = null
@@ -158,8 +181,10 @@ class AppViewModel(
 
     // ---------- 导航 ----------
 
-    fun openSubject(subject: String) =
+    fun openSubject(subject: String) {
+        lastSubject = subject
         startSession(KEY_SUBJECT_PREFIX + subject, subject) { repository.questionsOfSubject(subject) }
+    }
 
     fun startWrongPractice() =
         startSession(KEY_WRONG, "错题重做") { repository.wrongQuestionsOnce() }
@@ -173,6 +198,15 @@ class AppViewModel(
 
     fun openFavorites() {
         _screen.value = Screen.Favorites
+    }
+
+    /**
+     * 底部 Dock 的「刷题」入口：进入最近一次练习的科目（没选过则默认「数据结构」），
+     * 会自动续做上次停下的位置；已经在刷题页时不做任何事。
+     */
+    fun openQuickPractice() {
+        if (_screen.value == Screen.Quiz) return
+        openSubject(lastSubject)
     }
 
     fun goHome() {
@@ -542,6 +576,75 @@ class AppViewModel(
         accessToken = settings.accessToken.trim(),
     )
 
+    // ---------- 后端账号（调试登录） ----------
+
+    /**
+     * 调用后端 `POST /api/user/login` 登录（W1 调试入口）。
+     * 成功：JWT 与昵称写进 SharedPreferences（quiz_backend），首页显示「已登录」；
+     * 失败：原因写进 [BackendUiState.error]，留在登录弹窗里展示。
+     */
+    fun loginBackend(baseUrl: String, username: String, password: String) {
+        if (_backend.value.loggingIn) return
+        val normalizedBase = normalizeBackendBaseUrl(baseUrl)
+        val trimmedUser = username.trim()
+        val invalid = when {
+            normalizedBase == null -> "请填写后端地址"
+            trimmedUser.isEmpty() -> "请输入用户名"
+            password.isEmpty() -> "请输入密码"
+            else -> null
+        }
+        if (invalid != null || normalizedBase == null) {
+            _backend.update { it.copy(error = invalid ?: "请填写后端地址", message = null) }
+            return
+        }
+        _backend.update {
+            it.copy(baseUrl = normalizedBase, loggingIn = true, error = null, message = null)
+        }
+        viewModelScope.launch {
+            try {
+                val result = backendClient.login(normalizedBase, trimmedUser, password)
+                val session = BackendSession(
+                    token = result.token,
+                    nickname = result.nickname,
+                    baseUrl = normalizedBase,
+                )
+                backendSessionStore.save(session)
+                _backend.value = _backend.value.copy(
+                    session = session,
+                    baseUrl = normalizedBase,
+                    loggingIn = false,
+                    error = null,
+                    message = "登录成功" + (result.nickname?.let { "：$it" } ?: ""),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _backend.update {
+                    it.copy(
+                        loggingIn = false,
+                        error = e.message?.ifBlank { null } ?: "登录失败，请稍后重试",
+                    )
+                }
+            }
+        }
+    }
+
+    /** 退出后端账号：清 token 与昵称（保留后端地址），不影响学习进度与 AI 设置 */
+    fun logoutBackend() {
+        backendSessionStore.clear()
+        _backend.update { it.copy(session = null, error = null, message = null) }
+    }
+
+    /** 关闭登录弹窗时清掉旧的错误提示 */
+    fun clearBackendError() {
+        if (_backend.value.error != null) _backend.update { it.copy(error = null) }
+    }
+
+    /** 登录成功提示展示完后清空，避免返回首页时重复弹 Snackbar */
+    fun consumeBackendMessage() {
+        if (_backend.value.message != null) _backend.update { it.copy(message = null) }
+    }
+
     // ---------- 续做位置 ----------
 
     /** 退出刷题页时，把当前题目记为该入口的续做位置 */
@@ -573,8 +676,12 @@ class AppViewModel(
             repository: QuizRepository,
             aiClient: QuizAiClient,
             aiSettingsStore: AiSettingsStore,
+            backendClient: QuizBackendClient,
+            backendSessionStore: BackendSessionStore,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AppViewModel(repository, aiClient, aiSettingsStore) }
+            initializer {
+                AppViewModel(repository, aiClient, aiSettingsStore, backendClient, backendSessionStore)
+            }
         }
     }
 }

@@ -81,6 +81,8 @@ import com.example.quizapp.model.Subjects
 import com.example.quizapp.ui.ai.AiCallbacks
 import com.example.quizapp.ui.ai.AiChatSheet
 import com.example.quizapp.ui.ai.AiUiState
+import com.example.quizapp.ui.components.DockTab
+import com.example.quizapp.ui.components.FloatingDock
 import com.example.quizapp.ui.theme.QuizAppTheme
 import com.example.quizapp.ui.theme.QuizColors
 import com.example.quizapp.ui.theme.quizColors
@@ -110,6 +112,7 @@ fun QuizScreen(
     modifier: Modifier = Modifier,
     ai: AiUiState = AiUiState(),
     aiCallbacks: AiCallbacks = AiCallbacks(),
+    onSelectTab: (DockTab) -> Unit = {},
 ) {
     val isFavorite = !state.finished && state.currentQuestion.id in favoriteIds
     var showQuestionSheet by remember { mutableStateOf(false) }
@@ -117,6 +120,10 @@ fun QuizScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            // 刷题页常驻底部悬浮 Dock（选中「刷题」），做题时也能一键回主页
+            FloatingDock(selected = DockTab.Quiz, onSelect = onSelectTab)
+        },
         topBar = {
             TopAppBar(
                 title = {

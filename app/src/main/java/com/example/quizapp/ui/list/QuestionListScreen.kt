@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quizapp.model.Question
 import com.example.quizapp.model.Subjects
+import com.example.quizapp.ui.components.DockTab
+import com.example.quizapp.ui.components.FloatingDock
 import com.example.quizapp.ui.quiz.stemPreview
 import com.example.quizapp.ui.theme.QuizAppTheme
 
@@ -55,10 +57,15 @@ fun QuestionListScreen(
     onToggleFavorite: (Long) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectTab: (DockTab) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            // 错题本 / 收藏属于「主页」这一侧，Dock 选中主页
+            FloatingDock(selected = DockTab.Home, onSelect = onSelectTab)
+        },
         topBar = {
             TopAppBar(
                 title = { Text(text = title, fontWeight = FontWeight.SemiBold) },
