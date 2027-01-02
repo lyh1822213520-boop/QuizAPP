@@ -7,13 +7,14 @@ import com.quizapp.backend.common.JwtService;
 import com.quizapp.backend.dto.LoginRequest;
 import com.quizapp.backend.dto.LoginResponse;
 import com.quizapp.backend.dto.RegisterRequest;
+import com.quizapp.backend.dto.UserProfileResponse;
 import com.quizapp.backend.entity.User;
 import com.quizapp.backend.mapper.UserMapper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * 用户业务：注册、登录。
+ * 用户业务：注册、登录、当前用户信息。
  */
 @Service
 public class UserService {
@@ -65,5 +66,14 @@ public class UserService {
         }
         String token = jwtService.issue(user.getId());
         return new LoginResponse(token, user.getNickname());
+    }
+
+    /** 当前登录用户信息（/api/user/me）；token 有效但用户已不存在时按登录失效处理 */
+    public UserProfileResponse profile(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "登录已过期，请重新登录");
+        }
+        return new UserProfileResponse(user.getId(), user.getUsername(), user.getNickname());
     }
 }

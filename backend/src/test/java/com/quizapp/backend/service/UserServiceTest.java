@@ -6,6 +6,7 @@ import com.quizapp.backend.common.JwtService;
 import com.quizapp.backend.dto.LoginRequest;
 import com.quizapp.backend.dto.LoginResponse;
 import com.quizapp.backend.dto.RegisterRequest;
+import com.quizapp.backend.dto.UserProfileResponse;
 import com.quizapp.backend.entity.User;
 import com.quizapp.backend.mapper.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,5 +162,27 @@ class UserServiceTest {
         BizException ex = assertThrows(BizException.class, () -> userService.login(request));
         assertEquals(ErrorCode.UNAUTHORIZED, ex.getCode());
         assertEquals("用户名或密码错误", ex.getMessage());
+    }
+
+    // ---------- 当前用户 ----------
+
+    @Test
+    void profile_returnsInfoWithoutPassword() {
+        when(userMapper.selectById(1L)).thenReturn(storedUser());
+
+        UserProfileResponse profile = userService.profile(1L);
+
+        assertEquals(1L, profile.id());
+        assertEquals("lyh_test", profile.username());
+        assertEquals("小明", profile.nickname());
+    }
+
+    @Test
+    void profile_deletedUser_isUnauthorized() {
+        when(userMapper.selectById(2L)).thenReturn(null);
+
+        BizException ex = assertThrows(BizException.class, () -> userService.profile(2L));
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getCode());
+        assertEquals("登录已过期，请重新登录", ex.getMessage());
     }
 }
