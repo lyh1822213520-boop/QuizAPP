@@ -3,6 +3,9 @@ package com.quizapp.backend.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.quizapp.backend.common.BizException;
 import com.quizapp.backend.common.ErrorCode;
+import com.quizapp.backend.common.JwtService;
+import com.quizapp.backend.dto.LoginRequest;
+import com.quizapp.backend.dto.LoginResponse;
 import com.quizapp.backend.dto.RegisterRequest;
 import com.quizapp.backend.entity.User;
 import com.quizapp.backend.mapper.UserMapper;
@@ -10,17 +13,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * 用户业务：注册（D4）、登录（D5 补充）。
+ * 用户业务：注册、登录。
  */
 @Service
 public class UserService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
-    public UserService(UserMapper userMapper, PasswordEncoder passwordEncoder) {
+    public UserService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     /**
@@ -45,5 +50,20 @@ public class UserService {
 
         userMapper.insert(user);
         return user.getId();
+    }
+
+    /**
+     * 登录：查用户 → BCrypt 校验 → 签发 JWT → 返回 token 与昵称。
+     * <p>用户不存在与密码错误统一返回 401「用户名或密码错误」，不暴露用户名是否存在。</p>
+     */
+    public LoginResponse login(LoginRequest request) {
+        String username = request.getUsername().trim();
+        User user = userMapper.selectOne(
+                new LambdaQueryWrapper<User>().eq(User::getUsername, username));
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+        }
+        String token = jwtService.issue(user.getId());
+        return new LoginResponse(token, user.getNickname());
     }
 }

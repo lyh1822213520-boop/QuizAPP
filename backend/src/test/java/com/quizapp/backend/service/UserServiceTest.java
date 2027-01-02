@@ -2,6 +2,9 @@ package com.quizapp.backend.service;
 
 import com.quizapp.backend.common.BizException;
 import com.quizapp.backend.common.ErrorCode;
+import com.quizapp.backend.common.JwtService;
+import com.quizapp.backend.dto.LoginRequest;
+import com.quizapp.backend.dto.LoginResponse;
 import com.quizapp.backend.dto.RegisterRequest;
 import com.quizapp.backend.entity.User;
 import com.quizapp.backend.mapper.UserMapper;
@@ -24,21 +27,36 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** 注册业务单元测试（Mock Mapper，真实 BCrypt） */
+/** 用户业务单元测试（Mock Mapper，真实 BCrypt 与 JWT） */
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
+
+    private static final String JWT_SECRET = "unit-test-secret-0123456789-abcdefghijklmnopqrstuvwxyz";
 
     @Mock
     private UserMapper userMapper;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    private final JwtService jwtService = new JwtService(JWT_SECRET, 168);
+
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userMapper, passwordEncoder);
+        userService = new UserService(userMapper, passwordEncoder, jwtService);
     }
+
+    private User storedUser() {
+        User user = new User();
+        user.setId(1L);
+        user.setUsername("lyh_test");
+        user.setNickname("小明");
+        user.setPassword(passwordEncoder.encode("secret123"));
+        return user;
+    }
+
+    // ---------- 注册 ----------
 
     @Test
     void register_storesBcryptHash_andTrimsNickname() {
@@ -100,5 +118,48 @@ class UserServiceTest {
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(userMapper).insert(captor.capture());
         assertNull(captor.getValue().getNickname());
+    }
+
+    // ---------- 登录 ----------
+
+    @Test
+    void login_returnsTokenAndNickname() {
+        when(userMapper.selectOne(any())).thenReturn(storedUser());
+
+        LoginRequest request = new LoginRequest();
+        request.setUsername("lyh_test");
+        request.setPassword("secret123");
+
+        LoginResponse response = userService.login(request);
+
+        assertEquals("小明", response.nickname());
+        // 签发的 token 能被同一密钥验证，且 subject 是用户 id
+        assertEquals(1L, jwtService.parseUserId(response.token()));
+    }
+
+    @Test
+    void login_wrongPassword_isUnauthorized_withGenericMessage() {
+        when(userMapper.selectOne(any())).thenReturn(storedUser());
+
+        LoginRequest request = new LoginRequest();
+        request.setUsername("lyh_test");
+        request.setPassword("wrong123");
+
+        BizException ex = assertThrows(BizException.class, () -> userService.login(request));
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getCode());
+        assertEquals("用户名或密码错误", ex.getMessage());
+    }
+
+    @Test
+    void login_unknownUser_sameGenericMessage() {
+        when(userMapper.selectOne(any())).thenReturn(null);
+
+        LoginRequest request = new LoginRequest();
+        request.setUsername("no_such_user");
+        request.setPassword("secret123");
+
+        BizException ex = assertThrows(BizException.class, () -> userService.login(request));
+        assertEquals(ErrorCode.UNAUTHORIZED, ex.getCode());
+        assertEquals("用户名或密码错误", ex.getMessage());
     }
 }

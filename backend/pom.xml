@@ -20,6 +20,8 @@
         <java.version>17</java.version>
         <!-- 与 Spring Boot 3.5.x 配套的 boot3 专用 starter；不要用 mybatis-plus-boot-starter（Boot 2）或 boot4 starter -->
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <!-- jjwt 锁定 0.12.x（0.12.7）：api 编译期依赖，impl / jackson 运行期依赖；不要混用 0.11 的 API -->
+        <jjwt.version>0.12.7</jjwt.version>
     </properties>
 
     <dependencies>
@@ -35,6 +37,24 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+        <!-- JWT 签发与校验：jjwt 0.12.x -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>com.baomidou</groupId>

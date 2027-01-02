@@ -1,6 +1,8 @@
 package com.quizapp.backend.controller;
 
 import com.quizapp.backend.common.R;
+import com.quizapp.backend.dto.LoginRequest;
+import com.quizapp.backend.dto.LoginResponse;
 import com.quizapp.backend.dto.RegisterRequest;
 import com.quizapp.backend.dto.RegisterResponse;
 import com.quizapp.backend.service.UserService;
@@ -11,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 用户接口：注册（D4）、登录（D5）。
+ * 用户接口：注册、登录。
  */
 @RestController
 @RequestMapping("/api/user")
@@ -24,12 +26,21 @@ public class UserController {
     }
 
     /**
-     * 注册：{@code POST /api/user/register}，请求体 {@code {username, password, nickname}}。
+     * 注册：{@code POST /api/user/register}（无需登录）。
      * 成功返回 {@code {id}}；参数不合法 40001；重名 409。
      */
     @PostMapping("/register")
     public R<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         Long id = userService.register(request);
         return R.ok(new RegisterResponse(id));
+    }
+
+    /**
+     * 登录：{@code POST /api/user/login}（无需登录）。
+     * 成功返回 {@code {token, nickname}}；用户名或密码错误 401。
+     */
+    @PostMapping("/login")
+    public R<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        return R.ok(userService.login(request));
     }
 }
